@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sphere Tag</title>
+<link rel="icon" href="data:,">
+<style>
+:root{ --orange:#ffb02e; --ink:#0d1a26; --dim:#9fb6c8; --panel:rgba(10,22,34,.85); color-scheme:dark; }
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1a26;color:#f2f6fa;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#stage{position:fixed;inset:0} #stage canvas{display:block;width:100%;height:100%}
+#menu{position:fixed;inset:0;display:flex;align-items:center;padding:24px max(24px,6vw);overflow:auto;
+  background:radial-gradient(ellipse at 80% 40%,rgba(255,176,46,.12),rgba(0,0,0,.0) 60%),linear-gradient(90deg,rgba(8,18,28,.95),rgba(8,18,28,.5))}
+#menu[hidden]{display:none}
+.card{max-width:620px;display:flex;flex-direction:column;gap:16px}
+.eyebrow{font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#53c7ff;font-size:14px}
+h1{font-family:Impact,"Arial Black",sans-serif;font-weight:400;font-size:clamp(52px,9vw,100px);line-height:.92;margin:0;text-transform:uppercase}
+h1 span{color:var(--orange)}
+p{margin:0;line-height:1.5;color:#d2dde7;font-size:17px}
+.how{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:15px;color:#c3d1dd;margin:0}
+.how dt{font-weight:800;color:var(--orange);text-transform:uppercase;letter-spacing:.06em;font-size:13px;padding-top:2px}
+.how dd{margin:0}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:14px 26px;font:800 19px system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn.primary{background:var(--orange);color:#1a1206} .btn.primary:hover{background:#ffcf7a}
+.btn.ghost{background:transparent;color:#f2f6fa;box-shadow:inset 0 0 0 2px #435a6e} .btn.ghost:hover{box-shadow:inset 0 0 0 2px var(--orange)}
+.btn:disabled{opacity:.4;cursor:default}
+#vrNote,#loadStatus{font-size:15px;color:var(--dim)} #vrNote b{color:#fff}
+.small{font-size:13px;color:#7e92a3} .small a{color:#7e92a3}
+#hud[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:36px;transform:translate(-50%,20px);background:var(--panel);padding:12px 20px;border-radius:10px;font-size:18px;font-weight:700;opacity:0;transition:.25s;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#cross{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 2px rgba(0,0,0,.5);display:none;pointer-events:none}
+#keys{position:fixed;right:14px;bottom:12px;font-size:13px;color:#b8c8d6;background:var(--panel);padding:8px 12px;border-radius:8px;line-height:1.55}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hud" hidden>
+  <div id="cross"></div>
+  <div id="toast"></div>
+  <div id="keys">WASD walk &bull; Shift run &bull; Space jump &bull; Mouse look<br>Click a menu to poke it &bull; hold E near a rope or cable to grab<br>R back to spawn &bull; M next map</div>
+</div>
+<div id="menu">
+  <div class="card">
+    <div class="eyebrow">A Gorilla Tag style VR game</div>
+    <h1>Sphere<br><span>Tag</span></h1>
+    <p>You are a sphere with great arms. Push off the world with your hands to run, jump and climb. Visit the forest, the city and the canyons, buy hats and shirts with Sphere Coins, and design your own look in the wardrobe.</p>
+    <dl class="how">
+      <dt>Move</dt><dd>Swing your arms and push your hands against the ground, trees and walls to launch yourself. Touch a surface and pull to climb.</dd>
+      <dt>Grab</dt><dd>Hold the <b>grip</b> button near a rope or zipline cable. Let go to fly off.</dd>
+      <dt>Menus</dt><dd>Poke boards with your hands. Maps are on the boards by each spawn. Wardrobe: the gazebo in the forest. Shops: the city.</dd>
+      <dt>Stuck?</dt><dd>Press <b>X</b> or <b>Y</b> on the left controller to go back to spawn.</dd>
+    </dl>
+    <div class="actions">
+      <button class="btn primary" id="vrBtn" disabled>Enter VR</button>
+      <button class="btn ghost" id="playBtn" disabled>Play on PC</button>
+    </div>
+    <p id="vrNote"></p>
+    <p id="loadStatus">Loading...</p>
+    <p class="small">Movement is a port of the open-source GorillaLocomotion by Another-Axiom (MIT licence). See LICENSE-GorillaLocomotion.txt. <a href="../">All games</a></p>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
