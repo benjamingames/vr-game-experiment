@@ -11,7 +11,7 @@ export function buildForest(ctx) {
   const { group, world } = ctx; const rn = rng(7);
   addLights(group, { ground: 0xa9b184, hemiI: 1.25 });
   world.box(0, -5, 0, 400, 5, 400);
-  world.boundsCyl(0, 0, 72, 200);
+  world.boundsCyl(0, 0, 76, 200);
 
   // ---- ground (one big faceted plane) ----
   const gb = new Batch();
@@ -90,7 +90,7 @@ export function buildForest(ctx) {
   const placed = [];
   const okSpot = (x, z) => { for (const [zx, zz, r] of zones) if (Math.hypot(x - zx, z - zz) < r) return false; for (const [px, pz] of placed) if (Math.hypot(x - px, z - pz) < 3.6) return false; return true; };
   let tries = 0;
-  while (placed.length < 70 && tries++ < 3000) {
+  while (placed.length < 46 && tries++ < 3000) {
     const a = rn() * Math.PI * 2, r = 13 + Math.sqrt(rn()) * 52, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!okSpot(x, z)) continue;
     const h = 7 + rn() * 7, type = rn() > 0.45 ? 'pine' : 'oak';
@@ -100,6 +100,29 @@ export function buildForest(ctx) {
   for (let i = 0; i < 16; i++) {
     const a = rn() * 6.28, r = 14 + rn() * 48, x = Math.cos(a) * r, z = Math.sin(a) * r, rad = 0.9 + rn() * 1.8;
     if (!okSpot(x, z)) continue; addRock(b, x, rad * 0.45, z, rad, i + 3); world.sphere(x, rad * 0.45, z, rad * 0.88);
+  }
+
+  // ---- Gorilla Tag style: rock cliff walls ringing the clearing, plus tall thin trees with plank platforms ----
+  {
+    const cl = ['#7b766c', '#8a8479', '#6c675e', '#948c7e'];
+    for (let i = 0; i < 46; i++) {
+      const a = i / 46 * Math.PI * 2, r = 80 + rn() * 3, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 11 + rn() * 5, h = 20 + rn() * 14;
+      b.ico(w, 1, cl[i % 4], [x, h * 0.35, z], [rn(), rn() * 6, rn()], [1, h / w * 0.9, 1], 0.28, 40 + i);
+      world.cyl(x, z, w * 0.85, 0, h);
+    }
+    const lead = ['#4fae3c', '#3f9a35', '#63c24a'];
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2 + 0.3, r = 22 + (i % 4) * 11 + rn() * 4, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (!okSpot(x, z)) continue;
+      const h = 11 + rn() * 6, py = 4.2 + rn() * 3.4;
+      b.cyl(0.32, 0.5, h, 7, '#7a5535', [x, h / 2, z]); world.cyl(x, z, 0.5, 0, h); placed.push([x, z]);
+      for (let k = 0; k < 3; k++) { const q = rn() * 6.28; b.ico(2.1 + rn(), 1, lead[k], [x + Math.cos(q) * 1.4, h - 0.6 + k * 0.5, z + Math.sin(q) * 1.4], [0, 0, 0], [1, 0.8, 1], 0.2, i + k); }
+      const pa = rn() * 6.28, L = 3.4;
+      const px = x + Math.cos(pa) * L * 0.5, pz = z + Math.sin(pa) * L * 0.5;
+      for (let j = 0; j < 4; j++) { const off = (j - 1.5) * 0.4; b.box(L, 0.1, 0.36, j % 2 ? '#d1a56b' : '#c19558', [px - Math.sin(pa) * off, py, pz + Math.cos(pa) * off], [0, -pa, 0]); }
+      world.obb(px, py, pz, L / 2, 0.06, 0.8, 0, -pa, 0);
+      b.box(0.14, 1.0, 0.14, '#7d5233', [x + Math.cos(pa) * L * 0.9, py - 0.5, z + Math.sin(pa) * L * 0.9], [0, 0, 0]);
+    }
   }
   // fallen logs
   for (let i = 0; i < 6; i++) {

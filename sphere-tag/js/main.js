@@ -3,15 +3,20 @@ import * as THREE from 'three';
 import { World } from './world.js';
 import { Loco } from './loco.js';
 import { Grabber } from './grab.js';
-import { Avatar } from './avatar.js';
+import { Avatar, makeBust } from './avatar.js';
+import { loadModels } from './models.js';
 import { disposeTree } from './lowpoly.js';
 import { state, load, setMap, onChange, coinText } from './state.js';
 import { sfx, initAudio } from './audio.js';
 import { buildForest } from './maps/forest.js';
 import { buildCity } from './maps/city.js';
 import { buildCanyon } from './maps/canyon.js';
+import { buildBackrooms } from './maps/backrooms.js';
+import { buildCaves } from './maps/caves.js';
+import { buildHaunted } from './maps/haunted.js';
+import { MonsterMode } from './monster.js';
 import { Panel } from './ui.js';
-import { MAPS } from './maps/common.js';
+import { MAPS, modeOf } from './maps/common.js';
 
 const Q = new URLSearchParams(location.search);
 const isQuest = /OculusBrowser|Quest|Pacific/i.test(navigator.userAgent);
@@ -20,6 +25,7 @@ const ui = { menu: $('menu'), vr: $('vrBtn'), play: $('playBtn'), note: $('vrNot
 const UP = new THREE.Vector3(0, 1, 0);
 
 load();
+await loadModels();
 
 // ---------------- renderer / scene ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: !isQuest, powerPreference: 'high-performance' });
@@ -42,7 +48,12 @@ const loco = new Loco(new World(), {
   maxJumpSpeed: +(Q.get('jump') ?? 6.5), jumpMultiplier: +(Q.get('mult') ?? 1.1), velocityLimit: +(Q.get('vlimit') ?? 0.3),
 });
 const grab = new Grabber(loco);
-const me = new Avatar({ local: true }); me.setLook(state.look); scene.add(me.root);
+let me = new Avatar({ local: true }); me.setLook(state.look); scene.add(me.root);
+// you are the gorilla in Sphere Tag and the animatronic in Be the Monster
+function setPlayerKind(kind) {
+  if (me.kind === kind) return;
+  scene.remove(me.root); me.dispose(); me = new Avatar({ kind, local: true }); me.setLook(state.look); scene.add(me.root); me.setHeadVisible(false);
+}
 onChange(() => me.setLook(state.look));
 
 // toast shown in front of your face in VR (and in the page on desktop)
@@ -58,12 +69,13 @@ function toast(msg, secs = 2.4) {
 }
 
 // ---------------- maps ----------------
-const builders = { forest: buildForest, city: buildCity, canyon: buildCanyon };
+const builders = { forest: buildForest, city: buildCity, canyon: buildCanyon, backrooms: buildBackrooms, caves: buildCaves, haunted: buildHaunted };
 let current = null, pendingMap = null, mapStartT = 0;
 
 function unloadMap() {
   if (!current) return;
   grab.state && grab.release(false); loco.external = false;
+  current.monster && current.monster.dispose();
   for (const p of current.ctx.panels) p.dispose();
   for (const d of current.ctx.disposers) d();
   scene.remove(current.group); disposeTree(current.group);
@@ -75,8 +87,10 @@ function loadMap(id) {
   const world = new World(), group = new THREE.Group(); scene.add(group);
   const ctx = { group, world, panels: [], ropes: [], zips: [], updaters: [], disposers: [], actions: { goMap: m => { pendingMap = m; }, toast } };
   const info = builders[id](ctx);
-  current = { id, ctx, info, group };
+  setPlayerKind(info.mode === 'monster' ? 'animatronic' : 'gorilla');
+  current = { id, ctx, info, group, monster: null };
   loco.world = world; setMap(id);
+  if (info.mode === 'monster') current.monster = new MonsterMode({ parent: scene, world, info, toast, pulse, playerPos: new THREE.Vector3(info.spawn.x, 0, info.spawn.z) });
   scene.background = new THREE.Color(info.atmosphere.bg);
   scene.fog = new THREE.Fog(info.atmosphere.fog, info.atmosphere.near, info.atmosphere.far);
   respawn();
@@ -107,7 +121,7 @@ for (let i = 0; i < 2; i++) {
 }
 function pulse(i, v = 0.4, ms = 30) { try { const a = hands[i].gp?.hapticActuators?.[0]; a?.pulse?.(v, ms); } catch (e) { /* no haptics */ } }
 
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyR' && deskPlay) respawn(); if (e.code === 'KeyM' && deskPlay) pendingMap = MAPS[(MAPS.findIndex(m => m.id === current.id) + 1) % MAPS.length].id; });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyR' && deskPlay) respawn(); if (e.code === 'KeyM' && deskPlay) { const list = MAPS.filter(m => m.mode === modeOf(current.id)); pendingMap = list[(list.findIndex(m => m.id === current.id) + 1) % list.length].id; } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('mousemove', e => { if (!locked || renderer.xr.isPresenting) return; deskYaw -= e.movementX * 0.0024; deskPitch = Math.max(-1.45, Math.min(1.45, deskPitch - e.movementY * 0.0024)); });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; ui.cross.style.display = deskPlay && locked ? 'block' : 'none'; });
@@ -166,7 +180,7 @@ function readDesktop(dt) {
   loco.yaw = deskYaw;
   loco.headLocal.set(0, 1.6, 0);
   if (!Q.has('gorilla')) { loco.handLocal[0].set(-0.32, 1.25, -0.55); loco.handLocal[1].set(0.32, 1.25, -0.55); }
-  squeeze[0] = !!keys.KeyE; squeeze[1] = false;
+  const mon = current.monster; squeeze[0] = !!keys.KeyE || (!!mon && mouseDown); squeeze[1] = !!mon && (!!keys.KeyE || mouseDown);
   stick.climb = (keys.KeyW ? -1 : 0) + (keys.KeyS ? 1 : 0);
   const fx = -Math.sin(deskYaw), fz = -Math.cos(deskYaw), rxv = Math.cos(deskYaw), rzv = -Math.sin(deskYaw);
   stick.swingX = rxv * ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) + fx * ((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0));
@@ -203,6 +217,7 @@ function frame(dt) {
   _f.set(0, 0, -1).applyQuaternion(camera.quaternion); const yaw = loco.yaw + Math.atan2(-_f.x, -_f.z);
   me.update(head, yaw, loco.follower[0], loco.follower[1], dt);
   const player = { head, yaw, handL: loco.follower[0], handR: loco.follower[1] };
+  if (current.monster) current.monster.update(dt, player, loco.follower, squeeze);
 
   // map: ropes, updaters, panels
   const ctx = current.ctx;
@@ -248,6 +263,8 @@ function startDesktop() {
 }
 ui.play.onclick = startDesktop;
 
+let startMode = modeOf(Q.get('map') || state.map || 'forest');
+for (const b of document.querySelectorAll('[data-mode]')) { b.classList.toggle('on', b.dataset.mode === startMode); b.onclick = () => { startMode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); const want = startMode === 'monster' ? 'backrooms' : 'forest'; if (modeOf(current.id) !== startMode) pendingMap = want; }; }
 loadMap(Q.get('map') || state.map || 'forest');
 ui.status.textContent = 'Ready!';
 ui.play.disabled = false;
@@ -258,7 +275,7 @@ if (Q.has('autoplay')) { ui.menu.hidden = true; ui.hud.hidden = false; deskPlay 
 
 // ---------------- test hooks ----------------
 window.sphere = {
-  THREE, scene, camera, renderer, rig, loco, grab, state, dbg, me,
+  THREE, scene, camera, renderer, rig, loco, grab, state, dbg, Avatar, makeBust, get me() { return me; }, get monster() { return current && current.monster; },
   get current() { return current; }, loadMap, respawn,
   frame, toast,
   setHand(i, x, y, z) { loco.handLocal[i].set(x, y, z); },

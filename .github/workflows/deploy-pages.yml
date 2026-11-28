@@ -68,7 +68,7 @@ jobs:
           cp -r fnaf-repair/index.html fnaf-repair/js fnaf-repair/lib fnaf-repair/models _site/fnaf-repair/
           cp -r boss-arena/index.html boss-arena/js boss-arena/lib boss-arena/models _site/boss-arena/
           cp -r fnaf-morphs/index.html fnaf-morphs/js fnaf-morphs/lib fnaf-morphs/models _site/fnaf-morphs/
-          cp -r sphere-tag/index.html sphere-tag/js sphere-tag/lib sphere-tag/LICENSE-GorillaLocomotion.txt _site/sphere-tag/
+          cp -r sphere-tag/index.html sphere-tag/js sphere-tag/lib sphere-tag/models sphere-tag/LICENSE-GorillaLocomotion.txt _site/sphere-tag/
           cp index.html _site/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5

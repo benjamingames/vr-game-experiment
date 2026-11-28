@@ -25,6 +25,7 @@ p{margin:0;line-height:1.5;color:#d2dde7;font-size:17px}
 .btn.primary{background:var(--orange);color:#1a1206} .btn.primary:hover{background:#ffcf7a}
 .btn.ghost{background:transparent;color:#f2f6fa;box-shadow:inset 0 0 0 2px #435a6e} .btn.ghost:hover{box-shadow:inset 0 0 0 2px var(--orange)}
 .btn:disabled{opacity:.4;cursor:default}
+.modes{display:flex;gap:10px}.modes button{border:0;border-radius:999px;padding:9px 20px;font:800 15px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;background:#1c2f40;color:#9fb6c8}.modes button.on{background:var(--orange);color:#1a1206}.modes button[data-mode=monster].on{background:#c0202c;color:#fff}
 #vrNote,#loadStatus{font-size:15px;color:var(--dim)} #vrNote b{color:#fff}
 .small{font-size:13px;color:#7e92a3} .small a{color:#7e92a3}
 #hud[hidden]{display:none}
@@ -50,15 +51,17 @@ p{margin:0;line-height:1.5;color:#d2dde7;font-size:17px}
       <dt>Move</dt><dd>Swing your arms and push your hands against the ground, trees and walls to launch yourself. Touch a surface and pull to climb.</dd>
       <dt>Grab</dt><dd>Hold the <b>grip</b> button near a rope or zipline cable. Let go to fly off.</dd>
       <dt>Menus</dt><dd>Poke boards with your hands. Maps are on the boards by each spawn. Wardrobe: the gazebo in the forest. Shops: the city.</dd>
+      <dt>Monster</dt><dd><b>Be the Monster</b>: you are the animatronic. Squeeze <b>grip</b> next to a gorilla's arm, head or body, then pull. Pull hard enough and it rips off. Ripped-off parts stay in your hand until you let go. On PC, hold <b>E</b> or the mouse button and walk backward.</dd>
       <dt>Stuck?</dt><dd>Press <b>X</b> or <b>Y</b> on the left controller to go back to spawn.</dd>
     </dl>
+    <div class="modes"><button data-mode="free">Sphere Tag</button><button data-mode="monster">Be the Monster</button></div>
     <div class="actions">
       <button class="btn primary" id="vrBtn" disabled>Enter VR</button>
       <button class="btn ghost" id="playBtn" disabled>Play on PC</button>
     </div>
     <p id="vrNote"></p>
     <p id="loadStatus">Loading...</p>
-    <p class="small">Movement is a port of the open-source GorillaLocomotion by Another-Axiom (MIT licence). See LICENSE-GorillaLocomotion.txt. <a href="../">All games</a></p>
+    <p class="small">Movement is a port of the open-source GorillaLocomotion by Another-Axiom (MIT licence). See LICENSE-GorillaLocomotion.txt. Models (CC BY 4.0): <a href="https://sketchfab.com/3d-models/gilla-gilla-vr-222f994d7eff44ccbd0479cc89564eb8">"Gilla (gilla vr)"</a> by axo1829 and <a href="https://sketchfab.com/3d-models/robot-be-the-monster-gilla-vr-d2eb83512e69422fa2e12b4aea72d785">"robot (be the monster) gilla VR"</a> by KaijuGamerPro. <a href="../">All games</a></p>
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>

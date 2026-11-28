@@ -13,7 +13,7 @@ Each game lives in its own folder and is published together on GitHub Pages.
 | **Animatronic Repair Shop** (collect broken animatronic parts from the pizzeria stage, rebuild them in your garage; no build step) | [`fnaf-repair/`](fnaf-repair/) | [/fnaf-repair/](https://benjamingames.github.io/vr-game-experiment/fnaf-repair/) |
 | **Boss Arena** (circular metal stage, fence and gates, smiley-ball crowd, Minecraft player vs Springtrap and the Demogorgon; no build step) | [`boss-arena/`](boss-arena/) | [/boss-arena/](https://benjamingames.github.io/vr-game-experiment/boss-arena/) |
 | **FNAF Morphs** (VR only: wear Spring Bonnie / Springtrap in the FNAF 1 pizzeria, ≡ menu to pick morphs, springlock failure after 1:30; no build step) | [`fnaf-morphs/`](fnaf-morphs/) | [/fnaf-morphs/](https://benjamingames.github.io/vr-game-experiment/fnaf-morphs/) |
-| **Sphere Tag** (Gorilla-style locomotion; stump forest, shopping city and zipline canyon; wardrobe with RGB sliders and random faces; infinite test coins; no build step) | [`sphere-tag/`](sphere-tag/) | [/sphere-tag/](https://benjamingames.github.io/vr-game-experiment/sphere-tag/) |
+| **Sphere Tag** (Gorilla-style locomotion; stump forest, tiny metal-house town with the Gorilla Store, zipline canyon; Be the Monster mode with gore in Backrooms, Caves and Haunted House maps; wardrobe with RGB sliders and random faces; infinite test coins; no build step) | [`sphere-tag/`](sphere-tag/) | [/sphere-tag/](https://benjamingames.github.io/vr-game-experiment/sphere-tag/) |
 
 ## How publishing works
 
@@ -30,3 +30,6 @@ and publishes everything as one Pages site.
 1. Make a new folder at the repo root (a single `index.html` works).
 2. Add a copy step for it in the workflow's "Assemble site" step.
 3. Add a card for it in the root `index.html` and a row in this table.
+
+### Credits
+Sphere Tag uses two CC BY 4.0 models from Sketchfab: "Gilla (gilla vr)" by axo1829 and "robot (be the monster) gilla VR" by KaijuGamerPro.

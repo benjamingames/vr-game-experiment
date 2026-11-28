@@ -5,10 +5,14 @@ import { Panel, drawButton, fillPanelBg, theme, roundRect } from '../ui.js';
 import { state, coinText, onChange } from '../state.js';
 
 export const MAPS = [
-  { id: 'forest', name: 'Forest', blurb: 'Giant stump and the gazebo' },
-  { id: 'city', name: 'City', blurb: 'Shops, rooftops, Sphere Coins' },
-  { id: 'canyon', name: 'Canyons', blurb: 'Ziplines and ropes' },
+  { id: 'forest', mode: 'free', name: 'Forest', blurb: 'Giant stump and the gazebo' },
+  { id: 'city', mode: 'free', name: 'City', blurb: 'Metal houses and the Gorilla Store' },
+  { id: 'canyon', mode: 'free', name: 'Canyons', blurb: 'Ziplines and ropes' },
+  { id: 'backrooms', mode: 'monster', name: 'Backrooms', blurb: 'Yellow halls, buzzing lights' },
+  { id: 'caves', mode: 'monster', name: 'Caves', blurb: 'Dark tunnels and glowing crystals' },
+  { id: 'haunted', mode: 'monster', name: 'Haunted House', blurb: 'Candles, cobwebs, creaky rooms' },
 ];
+export const modeOf = id => (MAPS.find(m => m.id === id) || MAPS[0]).mode;
 
 export function addLights(group, { sky = 0xcfe8ff, ground = 0x6b7a55, sun = 0xfff0d0, sunPos = [60, 120, 40], sunI = 1.5, hemiI = 1.15 } = {}) {
   const hemi = new THREE.HemisphereLight(sky, ground, hemiI); group.add(hemi);
@@ -41,16 +45,19 @@ export function placePanel(ctx, panel, x, y, z, yaw = 0, { post = true, tilt = 0
   return panel;
 }
 
-// The map select board: three buttons that take you to a map
-export function mapBoard(ctx, x, y, z, yaw) {
-  const p = new Panel({ w: 1.7, h: 1.62, ppm: 330, draw: (c, pn) => {
-    fillPanelBg(c, pn.cw, pn.ch, 'SPHERE TAG', 'Poke a map to go there');
-    MAPS.forEach((m, i) => {
+// The map select board: the maps of the current mode, plus a button that switches between Sphere Tag and Be the Monster
+export function mapBoard(ctx, x, y, z, yaw, mode = 'free') {
+  const list = MAPS.filter(m => m.mode === mode), monster = mode === 'monster';
+  const p = new Panel({ w: 1.7, h: 2.05, ppm: 330, draw: (c, pn) => {
+    fillPanelBg(c, pn.cw, pn.ch, monster ? 'BE THE MONSTER' : 'SPHERE TAG', 'Poke a map to go there');
+    list.forEach((m, i) => {
       const bw = pn.cw - 80, bh = 108, x0 = 40, y0 = 112 + i * (bh + 14);
       drawButton(c, pn, 'map-' + m.id, m.name + '\n', x0, y0, bw, bh, () => ctx.actions.goMap(m.id), { active: state.map === m.id, font: '800 40px system-ui, sans-serif', lineH: 14 });
       c.fillStyle = theme.dim; c.font = '600 22px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(m.blurb, x0 + bw / 2, y0 + bh - 22);
     });
-    c.fillStyle = theme.accent; c.font = '700 26px system-ui, sans-serif'; c.fillText('Sphere Coins: ' + coinText(), pn.cw / 2, pn.ch - 28);
+    const y0 = 112 + list.length * 122 + 6;
+    drawButton(c, pn, 'mode', monster ? '< SPHERE TAG' : 'BE THE MONSTER >', 40, y0, pn.cw - 80, 92, () => ctx.actions.goMap(monster ? 'forest' : 'backrooms'), { font: '800 36px system-ui, sans-serif', color: monster ? undefined : '#7a1620' });
+    c.fillStyle = theme.accent; c.font = '700 26px system-ui, sans-serif'; c.textAlign = 'center'; if (!monster) c.fillText('Sphere Coins: ' + coinText(), pn.cw / 2, pn.ch - 22);
   } });
   placePanel(ctx, p, x, y, z, yaw);
   return p;

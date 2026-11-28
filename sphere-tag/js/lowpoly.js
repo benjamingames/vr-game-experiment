@@ -80,10 +80,10 @@ export class Batch {
 }
 
 export function disposeTree(obj) {
-  obj.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
-    if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (m !== lpMaterial) { m.map?.dispose(); m.dispose(); } } }
-  });
+  if (obj.userData && obj.userData.noDispose) return;   // characters dispose themselves (their geometry is shared)
+  for (const c of [...obj.children]) disposeTree(c);
+  if (obj.geometry) obj.geometry.dispose();
+  if (obj.material) { const ms = Array.isArray(obj.material) ? obj.material : [obj.material]; for (const m of ms) { if (m !== lpMaterial && !m.userData.shared) { m.map?.dispose(); m.dispose(); } } }
 }
 
 export function canvasTexture(w, h, draw, nearest = false) {
