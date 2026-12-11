@@ -10,6 +10,7 @@ name: Deploy to GitHub Pages
 #   /fnaf-morphs/      static VR-only game (ES modules, no build)
 #   /sphere-tag/       static game (ES modules, no build)
 #   /orb-blaster/      Unity WebGL + WebXR game (prebuilt locally, committed as static files)
+#   /gorilla-move/     Unity WebGL + WebXR arm-locomotion test (prebuilt locally, committed as static files)
 on:
   push:
     branches: [main]
@@ -73,6 +74,8 @@ jobs:
           # Unity WebGL build, prebuilt locally (CI has no Unity license); just copy it.
           mkdir -p _site/orb-blaster
           cp -r orb-blaster/. _site/orb-blaster/
+          mkdir -p _site/gorilla-move
+          cp -r gorilla-move/. _site/gorilla-move/
           cp index.html _site/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
