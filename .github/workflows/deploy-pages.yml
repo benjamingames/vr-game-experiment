@@ -9,6 +9,7 @@ name: Deploy to GitHub Pages
 #   /boss-arena/       static game (ES modules, no build)
 #   /fnaf-morphs/      static VR-only game (ES modules, no build)
 #   /sphere-tag/       static game (ES modules, no build)
+#   /orb-blaster/      Unity WebGL + WebXR game (prebuilt locally, committed as static files)
 on:
   push:
     branches: [main]
@@ -69,6 +70,9 @@ jobs:
           cp -r boss-arena/index.html boss-arena/js boss-arena/lib boss-arena/models _site/boss-arena/
           cp -r fnaf-morphs/index.html fnaf-morphs/js fnaf-morphs/lib fnaf-morphs/models _site/fnaf-morphs/
           cp -r sphere-tag/index.html sphere-tag/js sphere-tag/lib sphere-tag/models sphere-tag/LICENSE-GorillaLocomotion.txt _site/sphere-tag/
+          # Unity WebGL build, prebuilt locally (CI has no Unity license); just copy it.
+          mkdir -p _site/orb-blaster
+          cp -r orb-blaster/. _site/orb-blaster/
           cp index.html _site/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5

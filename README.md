@@ -14,6 +14,7 @@ Each game lives in its own folder and is published together on GitHub Pages.
 | **Boss Arena** (circular metal stage, fence and gates, smiley-ball crowd, Minecraft player vs Springtrap and the Demogorgon; no build step) | [`boss-arena/`](boss-arena/) | [/boss-arena/](https://benjamingames.github.io/vr-game-experiment/boss-arena/) |
 | **FNAF Morphs** (VR only: wear Spring Bonnie / Springtrap in the FNAF 1 pizzeria, ≡ menu to pick morphs, springlock failure after 1:30; no build step) | [`fnaf-morphs/`](fnaf-morphs/) | [/fnaf-morphs/](https://benjamingames.github.io/vr-game-experiment/fnaf-morphs/) |
 | **Sphere Tag** (Gorilla-style locomotion; stump forest, tiny metal-house town with the Gorilla Store, zipline canyon; Be the Monster mode with gore in Backrooms, Caves and Haunted House maps; wardrobe with RGB sliders and random faces; infinite test coins; no build step) | [`sphere-tag/`](sphere-tag/) | [/sphere-tag/](https://benjamingames.github.io/vr-game-experiment/sphere-tag/) |
+| **Orb Blaster** (Unity 6.6 + WebXR Export: shoot floating orbs against a 60 s timer, desktop and VR. Committed as a prebuilt WebGL build because GitHub Actions cannot build Unity; the Unity project lives in `C:\projects\unity\OrbBlaster` on the dev PC) | [`orb-blaster/`](orb-blaster/) | [/orb-blaster/](https://benjamingames.github.io/vr-game-experiment/orb-blaster/) |
 
 ## How publishing works
 
