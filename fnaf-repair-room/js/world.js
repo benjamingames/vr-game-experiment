@@ -200,13 +200,13 @@ export function buildWorld(scene, quality) {
   add(panel, box(0.9, 0.04, 0.42), darkSteelM, 0, -0.02, 0);
   // wedge filler
   add(con, box(0.9, 0.12, 0.2), new THREE.MeshStandardMaterial({ color: 0x40464e, metalness: 0.6, roughness: 0.45 }), 0, 0.94, -0.15);
-  const btnDefs = [['power', 'POWER TEST', 0xd02020], ['armor', 'REMOVE ARMOR', 0xe8b020], ['reassemble', 'REASSEMBLE', 0x2a9a40], ['pose', 'RESET POSE', 0x2a6ad0], ['turn', 'TURN', 0x888888], ['job', 'NEW JOB', 0x9a3ad0]];
+  const btnDefs = [['power', 'POWER TEST', 0xd02020], ['armor', 'REMOVE ARMOR', 0xe8b020], ['reassemble', 'REASSEMBLE', 0x2a9a40], ['pose', 'RESET POSE', 0x2a6ad0], ['turn', 'TURN', 0x888888], ['job', 'NEW JOB', 0x9a3ad0], ['swap', 'NEXT BOT', 0x20b0b0]];
   btnDefs.forEach(([action, text, col], i) => {
-    const r = Math.floor(i / 3), c = i % 3, x = -0.28 + c * 0.28, z = -0.08 + r * 0.17;
+    const r = Math.floor(i / 4), c = i % 4, x = -0.33 + c * 0.22, z = -0.08 + r * 0.17;
     add(panel, new THREE.CylinderGeometry(0.05, 0.055, 0.02, 24), blackM, x, 0.01, z);
     const cap = add(panel, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 24), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, emissive: col, emissiveIntensity: 0.25 }), x, 0.03, z);
     cap.userData.pick = { type: 'button', action }; cap.userData.label = text; cap.userData.restY = 0.03;
-    add(panel, new THREE.PlaneGeometry(0.2, 0.045), T.labelMat([text], { w: 384, h: 96, font: 'bold 46px Arial', bg: '#1b1d20', fg: '#f2efe6', border: null }), x, 0.002, z + 0.07, { rx: -Math.PI / 2, cast: false });
+    add(panel, new THREE.PlaneGeometry(0.19, 0.045), T.labelMat([text], { w: 384, h: 96, font: 'bold 44px Arial', bg: '#1b1d20', fg: '#f2efe6', border: null }), x, 0.002, z + 0.07, { rx: -Math.PI / 2, cast: false });
     buttons.push(cap);
   });
   // status screen on a post

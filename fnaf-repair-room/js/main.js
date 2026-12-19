@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld } from './world.js';
-import { loadAnimatronic } from './mangle.js';
+import { loadAnimatronic } from './animatronic.js';
+import { DEFS } from './defs.js';
 import { buildModules, makeItem, setScrew, mats } from './modules.js';
 import { sfx, initAudio } from './audio.js';
 
@@ -51,11 +52,22 @@ function setMode(m) { mode = (m + MODES.length) % MODES.length; $('mode').innerH
 
 // ---------------- load animatronic ----------------
 const loadBar = $('loadfill');
-const anim = await loadAnimatronic('./models/mangle.glb', { parent: world.turntable, scale: 1.0, shadows: HIGH, onProgress: f => loadBar.style.width = (f * 90).toFixed(0) + '%' });
-anim.group.position.y = 0.08;
-scene.updateMatrixWorld(true);
-const mod = buildModules(anim);
+const units = {};
+let anim = null, mod = null, def = null;
+async function getUnit(key, onProgress) {
+  if (!units[key]) {
+    const d = DEFS[key];
+    const a = await loadAnimatronic(d, { parent: world.turntable, shadows: HIGH, onProgress });
+    scene.updateMatrixWorld(true);
+    units[key] = { anim: a, mod: buildModules(a), def: d };
+    world.turntable.remove(a.group);
+  }
+  return units[key];
+}
+const startKey = DEFS[Q.get('bot')] ? Q.get('bot') : (localStorage.getItem('fnaf-repair-bot') || 'springtrap');
+{ const u = await getUnit(DEFS[startKey] ? startKey : 'springtrap', f => loadBar.style.width = (f * 95).toFixed(0) + '%'); anim = u.anim; mod = u.mod; def = u.def; world.turntable.add(anim.group); }
 loadBar.style.width = '100%';
+const She = () => def.key === 'mangle' ? 'She' : 'He', her = () => def.key === 'mangle' ? 'her' : 'him';
 
 // ---------------- game state ----------------
 const SAVE = 'fnaf-repair-room-v1';
@@ -65,7 +77,9 @@ const st = {
   lidOpen: false, lidAngle: 0, comb: null, fuse: null, wound: 0, playing: false, powered: false, busy: false, cylSpin: 0, turnTarget: 0,
 };
 const frees = []; // { obj, kind:'piece'|'item', piece, vel, ang, rest, tween }
-const interact = [...world.buttons, ...world.bins.map(b => b.pick), ...mod.pickables];
+const interact = [];
+function resetInteract() { interact.length = 0; interact.push(...world.buttons, ...world.bins.map(b => b.pick), ...mod.pickables); }
+resetInteract();
 
 function installItem(kind, slot) {
   const it = makeItem(kind); slot.add(it); it.position.set(0, 0, 0); it.quaternion.identity(); it.scale.setScalar(1);
@@ -73,11 +87,25 @@ function installItem(kind, slot) {
 }
 function removeFromInteract(o) { const i = interact.indexOf(o); if (i >= 0) interact.splice(i, 1); }
 
-function newJob(first = false) {
-  // put everything back, clear loose items, then break a random set of things
+function clearLoose() {
+  for (const h of [desk, ...vrHands]) { if (h.held && h.held.f) h.held.f.held = null; h.held = null; h.ghost.visible = false; }
   for (const f of [...frees]) { if (f.kind === 'piece') anim.reattach(f.piece); else { f.obj.parent.remove(f.obj); removeFromInteract(f.obj); } }
   frees.length = 0;
+}
+async function swapUnit(key) {
+  if (st.busy || st.swapping) return; st.swapping = true;
+  clearLoose(); anim.resetPose(); world.turntable.remove(anim.group);
+  toast(`Wheeling in ${DEFS[key].title}...`, 8);
+  const u = await getUnit(key); anim = u.anim; mod = u.mod; def = u.def; world.turntable.add(anim.group);
+  try { localStorage.setItem('fnaf-repair-bot', key); } catch {}
+  st.comb = st.fuse = null; resetInteract(); newJob(true); st.swapping = false;
+  toast(`${def.title} is on the turntable. Check the screen for what's broken.`);
+}
+function newJob(first = false) {
+  // put everything back, clear loose items, then break a random set of things
+  clearLoose();
   anim.resetPose(); world.turntable.rotation.y = 0; st.turnTarget = 0;
+  for (const h of anim.hinges) { h.target = h.angle = 0; h.pivot.rotation[h.def.axis] = 0; }
   if (st.comb) { st.comb.parent.remove(st.comb); removeFromInteract(st.comb); }
   if (st.fuse) { st.fuse.parent.remove(st.fuse); removeFromInteract(st.fuse); }
   let f = { music: true, fuse: true, screws: true };
@@ -90,7 +118,7 @@ function newJob(first = false) {
   mod.fuse.led.material = f.fuse ? mats().ledRed : mats().ledGreen;
   if (anim.eyesMat) anim.eyesMat.emissiveIntensity = 0.25;
   st.job = jobs + 1; drawScreen();
-  if (!first) toast(`New job #${st.job}: Mangle is broken again. Check the screen.`);
+  if (!first) toast(`New job #${st.job}: ${def.title} is broken again. Check the screen.`);
 }
 const fixedMusic = () => st.musicFixed;
 const fixedFuse = () => st.fuse && st.fuseKind === 'fuse';
@@ -103,13 +131,13 @@ function drawScreen() {
   x.fillStyle = '#04120a'; x.fillRect(0, 0, 1024, 640);
   x.fillStyle = 'rgba(80,255,140,.05)'; for (let y = 0; y < 640; y += 4) x.fillRect(0, y, 1024, 2);
   x.fillStyle = '#6dff9c'; x.font = 'bold 44px monospace'; x.fillText(`PARTS & SERVICE - JOB #${st.job}`, 36, 66, 950);
-  x.font = '30px monospace'; x.fillStyle = '#3fbf6a'; x.fillText(`UNIT: MANGLE      JOBS DONE: ${jobs}`, 36, 110);
+  x.font = '30px monospace'; x.fillStyle = '#3fbf6a'; x.fillText(`UNIT: ${def.name}      JOBS DONE: ${jobs}`, 36, 110);
   x.fillRect(36, 128, 952, 3);
   const nScrew = mod.screws.filter(s => s.tight).length;
   const rows = [
-    ['MUSIC BOX (chest)', fixedMusic(), fixedMusic() ? 'plays OK' : (st.comb ? (st.combKind === 'comb_broken' ? 'broken comb: open lid, pull it out' : 'new comb in: close lid, wind the crank') : 'empty: take a comb from the blue bin')],
-    ['FUSE (hip block)', fixedFuse(), fixedFuse() ? 'power OK' : (st.fuse ? 'blown fuse: pull it out' : 'empty: take a fuse from the orange bin')],
-    ['ENDO HEAD BRACKET', fixedScrews(), fixedScrews() ? 'all screws tight' : `loose screws (${nScrew}/3 tight): Screwdriver`],
+    [def.labels.music, fixedMusic(), fixedMusic() ? 'plays OK' : (st.comb ? (st.combKind === 'comb_broken' ? (mod.behind.music ? 'open the chest panel and lid, pull the broken comb' : 'broken comb: open lid, pull it out') : 'new comb in: close lid, wind the crank') : 'empty: take a comb from the blue bin')],
+    [def.labels.fuse, fixedFuse(), fixedFuse() ? 'power OK' : (st.fuse ? 'blown fuse: pull it out' : 'empty: take a fuse from the orange bin')],
+    [def.labels.screws, fixedScrews(), fixedScrews() ? 'all screws tight' : `${mod.behind.screws ? 'open the mask: ' : ''}loose screws (${nScrew}/3 tight), use Screwdriver`],
   ];
   rows.forEach(([name, ok, msg], i) => {
     const y = 190 + i * 112;
@@ -139,6 +167,9 @@ const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = V(), _v2 = V(), 
 
 function pickValid(p) {
   if (p.type === 'item' && p.installed && p.kind.startsWith('comb') && !st.lidOpen) return false;
+  const inMusic = p.type === 'lid' || p.type === 'crank' || (p.type === 'item' && p.installed && p.kind.startsWith('comb'));
+  if (inMusic && mod.behind.music && !anim.hingeOpen(mod.behind.music)) return false;
+  if (p.type === 'screw' && mod.behind.screws && !anim.hingeOpen(mod.behind.screws)) return false;
   return true;
 }
 function rayPick(origin, dir, far = 6) {
@@ -168,7 +199,7 @@ function nearPick(pos, r = 0.07) {
 }
 function hoverLabel(h) {
   if (!h) return '';
-  if (h.pick.type === 'body') { const p = h.piece; return p.name + (mode === 0 ? '  [grab to pose]' : mode === 1 ? '  [grab to pull off]' : ''); }
+  if (h.pick.type === 'body') { const p = h.piece; if (p.hinge && mode === 0) return `${p.name}: grab to ${p.hinge.target ? 'close' : 'open'}`; return p.name + (mode === 0 ? '  [grab to pose]' : mode === 1 ? '  [grab to pull off]' : ''); }
   if (h.pick.type === 'free') return h.pick.piece.name.replace(/ \(.*\)/, '') + ' (loose part)';
   if (h.pick.type === 'lid') return st.lidOpen ? 'Close music box lid' : 'Open music box lid';
   if (h.pick.type === 'screw') return h.pick.screw.tight ? 'Screw (tight)' : (mode === 2 ? 'Loose screw: hold to tighten' : 'Loose screw (switch to Screwdriver)');
@@ -207,7 +238,7 @@ function grabStart(h) {
     case 'lid': st.lidOpen = !st.lidOpen; sfx.thunk(0.5); toast(st.lidOpen ? 'Lid open. You can see the comb and cylinder.' : 'Lid closed.'); return;
     case 'bin': {
       if (st.busy) return;
-      const it = makeItem(p.kind); it.scale.setScalar(anim.group.scale.x); scene.add(it);
+      const it = makeItem(p.kind); it.scale.setScalar(mod.music.combSlot.getWorldScale(V()).x); scene.add(it);
       it.position.copy(h.pos); it.quaternion.copy(h.quat); it.updateMatrixWorld();
       const f = { obj: it, kind: 'item', vel: V(), ang: V() }; frees.push(f); interact.push(it); sfx.clink();
       return holdFree(h, f);
@@ -243,6 +274,12 @@ function grabStart(h) {
         toast(`Pulled off: ${piece.name}. Put it back near its spot to snap it on.`, 2.5);
         return holdFree(h, f);
       }
+      if (piece.hinge) {
+        const open = anim.toggleHinge(piece.hinge); sfx.thunk(0.7); setTimeout(() => sfx.clink(0.5), 150);
+        const nm = piece.hinge.def.name;
+        toast(open ? (nm === 'Mask' ? 'Mask open. Look what is underneath... and the springlock screws.' : `${nm} open. The music box is inside.`) : `${nm} closed.`);
+        return;
+      }
       const chain = anim.chainFor(piece.bone);
       if (!chain.length) { toast('That part is fixed to the frame. Use Pull Apart to take it off.'); return; }
       h.held = { type: 'pose', piece, chain, local: chain[0].worldToLocal(hv.point.clone()), off: null };
@@ -275,6 +312,7 @@ function tryInstall(f) {
     const slot = mod.music.combSlot.getWorldPosition(_v2);
     if (pos.distanceTo(slot) < 0.1) {
       if (!st.lidOpen) { toast('Open the music box lid first.'); return; }
+      if (mod.behind.music && !anim.hingeOpen(mod.behind.music)) { toast(`Open the ${mod.behind.music.toLowerCase()} first.`); return; }
       mod.music.combSlot.attach(f.obj); f.obj.position.set(0, 0, 0); f.obj.quaternion.identity(); f.obj.scale.setScalar(1);
       f.obj.userData.pick.installed = true; frees.splice(frees.indexOf(f), 1);
       st.comb = f.obj; st.combKind = kind; sfx.snap(); sfx.ratchet(4);
@@ -346,7 +384,7 @@ function pressButton(action, cap) {
       const out = _v.copy(p.center).applyMatrix4(m.matrixWorld).sub(world.turntable.getWorldPosition(_v2)); out.y = 0; out.normalize();
       frees.push({ obj: m, kind: 'piece', piece: p, vel: out.multiplyScalar(0.4 + Math.random() * 0.6).add(V().set(0, 0.6 + Math.random() * 0.6, 0)), ang: V().randomDirection().multiplyScalar(2) });
     }
-    if (n) { sfx.snap(); setTimeout(() => sfx.pop(), 120); toast(`Popped off ${n} armor pieces. That's the endoskeleton underneath.`); } else toast('No armor left on her.');
+    if (n) { sfx.snap(); setTimeout(() => sfx.pop(), 120); toast(`Popped off ${n} ${def.armorWord} pieces. Now you can see what's underneath.`); } else toast(`No ${def.armorWord} left on ${her()}.`);
     return;
   }
   if (action === 'reassemble') {
@@ -355,6 +393,7 @@ function pressButton(action, cap) {
   }
   if (action === 'pose') { anim.resetPose(); sfx.ratchet(4); toast('Pose reset.'); return; }
   if (action === 'turn') { st.turnTarget += Math.PI / 4; sfx.ratchet(3); return; }
+  if (action === 'swap') { const keys = Object.keys(DEFS); swapUnit(keys[(keys.indexOf(def.key) + 1) % keys.length]); return; }
   if (action === 'job') { if (!st.done && !Q.has('dev')) { toast('Finish this job first (or keep playing around!). Press again to skip.'); if (st.skipArm) { st.skipArm = false; newJob(); } else st.skipArm = true; return; } newJob(); return; }
 }
 
@@ -372,6 +411,34 @@ async function playClip(name, secs, loop = true) {
   const a = anim.mixer.clipAction(clip); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.play();
   await new Promise(r => setTimeout(r, secs * 1000)); a.stop();
 }
+// power-test motion: the model's own clips when it has them, otherwise procedural motion on the rig
+let proc = null;
+function animate(kind, secs) {
+  const clip = def.clips && def.clips[kind];
+  if (clip && anim.clips[clip]) return playClip(clip, secs);
+  return new Promise(res => { proc = { kind, t: 0, dur: secs, base: anim.saveBones(), done: res }; });
+}
+const _pq = new THREE.Quaternion(), AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+function stepProc(dt) {
+  if (!proc) return; proc.t += dt; const t = proc.t, e = Math.min(1, t / 0.8, (proc.dur - t) / 0.8);
+  anim.loadBones(proc.base);
+  const rot = (n, ax, a) => { const b = anim.bones.find(b => b.name === n); if (b) b.quaternion.multiply(_pq.setFromAxisAngle(AX[ax], a)); };
+  if (proc.kind === 'ok') {
+    rot('Head', 'y', Math.sin(t * 1.3) * 0.45 * e); rot('Head', 'x', Math.sin(t * 0.8) * 0.12 * e);
+    rot('Jaw', 'x', (Math.sin(t * 11) > 0.2 ? 0.28 : 0.04) * e);
+    rot('UpperArm_L', 'z', -1.1 * e); rot('UpperArm_R', 'z', 1.1 * e);
+    rot('Forearm_L', 'y', -0.5 * e + Math.sin(t * 3) * 0.2 * e); rot('Forearm_R', 'y', 0.5 * e);
+    rot('Ear_L', 'z', Math.sin(t * 2) * 0.15 * e); rot('Ear_R', 'z', -Math.sin(t * 2.3) * 0.15 * e);
+    rot('Chest', 'y', Math.sin(t * 0.7) * 0.12 * e);
+  } else {
+    const j = () => (Math.random() - 0.5) * 2;
+    rot('Head', 'x', j() * 0.5); rot('Head', 'z', j() * 0.4); rot('Jaw', 'x', Math.random() * 0.6);
+    rot('UpperArm_L', 'z', j() * 0.7); rot('UpperArm_R', 'z', j() * 0.7); rot('Forearm_L', 'y', j() * 0.8); rot('Forearm_R', 'y', j() * 0.8);
+    rot('Chest', 'z', j() * 0.15); rot('Ear_L', 'x', j() * 0.5); rot('Ear_R', 'x', j() * 0.5);
+  }
+  anim.group.updateMatrixWorld(true);
+  if (t >= proc.dur) { anim.loadBones(proc.base); const d = proc.done; proc = null; d(); }
+}
 async function powerTest() {
   for (const h of [desk, ...vrHands]) if (h.held && h.held.type === 'pose') h.held = null;
   if (!fixedFuse()) { sfx.buzz(); toast('Nothing happens. No power: the fuse is bad or missing.'); return; }
@@ -381,18 +448,18 @@ async function powerTest() {
     if (anim.eyesMat) anim.eyesMat.emissiveIntensity = 2;
     const where = !fixedMusic() ? mod.music.root : mod.screws[0].mesh;
     const iv = setInterval(() => { spark(where.getWorldPosition(V())); if (anim.eyesMat) anim.eyesMat.emissiveIntensity = Math.random() * 3; }, 450);
-    sfx.buzz(); toast('She glitches out! Something is still broken.');
-    await playClip('Haywire', 3.2); clearInterval(iv);
+    sfx.buzz(); toast(`${She()} glitches out! Something is still broken.`);
+    await animate('bad', 3.2); clearInterval(iv);
     if (anim.eyesMat) anim.eyesMat.emissiveIntensity = 0.25;
     anim.loadBones(saved); st.busy = false; return;
   }
   if (anim.eyesMat) anim.eyesMat.emissiveIntensity = 2.5;
   st.cylSpin = sfx.tune() || 6;
-  toast('She is alive and humming her tune. Repair complete!');
-  await playClip('Idle', 6.5);
+  toast(`${She()} is alive and the music box is playing. Repair complete!`);
+  await animate('ok', 6.5);
   anim.loadBones(saved);
   jobs++; try { localStorage.setItem(SAVE, jobs); } catch {} st.done = true; st.busy = false; sfx.chime(); drawScreen();
-  toast(`Job #${st.job} done! Press NEW JOB for another broken Mangle.`, 5);
+  toast(`Job #${st.job} done! Press NEW JOB for another broken ${def.title}, or NEXT BOT.`, 5);
 }
 
 // ---------------- physics for loose parts ----------------
@@ -584,7 +651,7 @@ function frame() {
   if (st.cylSpin > 0) { st.cylSpin -= dt; mod.music.cylinder.rotation.x += dt * 0.9; }
   world.turntable.rotation.y += (st.turnTarget - world.turntable.rotation.y) * Math.min(1, dt * 3);
 
-  anim.mixer.update(dt);
+  anim.mixer.update(dt); stepProc(dt); anim.updateHinges(dt);
   stepPhysics(dt);
   world.update(t);
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').classList.remove('show'); }
@@ -610,4 +677,4 @@ if (navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(
 renderer.setAnimationLoop(frame);
 
 // test hooks for automated screenshots
-window.__game = { aim(v) { scene.updateMatrixWorld(); const c = camera.getWorldPosition(V()); const d = V().copy(v).sub(c); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }, wp(o) { return o.getWorldPosition(V()); }, toast, drawScreen, anim, mod, st, world, camera, rig, scene, renderer, setMode, pressButton, newJob, frees, desk, grabStart, grabEnd, setView(x, y, z, yw, p) { rig.position.set(x, 0, z); camera.position.y = y; yaw = yw; pitch = p; }, frame };
+window.__game = { get anim() { return anim; }, get mod() { return mod; }, get def() { return def; }, swapUnit, aim(v) { scene.updateMatrixWorld(); const c = camera.getWorldPosition(V()); const d = V().copy(v).sub(c); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }, wp(o) { return o.getWorldPosition(V()); }, toast, drawScreen, st, world, camera, rig, scene, renderer, setMode, pressButton, newJob, frees, desk, grabStart, grabEnd, setView(x, y, z, yw, p) { rig.position.set(x, 0, z); camera.position.y = y; yaw = yw; pitch = p; }, frame };

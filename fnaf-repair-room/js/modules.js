@@ -63,15 +63,16 @@ export function makeItem(kind) {
 }
 
 // attach obj (built in body space at bodyPos) to bone
-function mount(anim, bone, obj, bodyPos) {
-  obj.position.copy(bodyPos); obj.updateMatrix();
-  obj.applyMatrix4(anim.body.matrixWorld);
+function mount(anim, m, obj) {
+  const def = anim.def, bone = anim.bones.find(b => b.name.startsWith(m.bone));
+  obj.position.fromArray(m.pos); if (m.rot) obj.rotation.set(...m.rot); obj.scale.setScalar((def.moduleScale || 1) * (m.s || 1)); obj.updateMatrix();
+  obj.applyMatrix4(anim.bodyMatrix);
   bone.attach(obj); obj.updateMatrixWorld(true);
 }
 
 export function buildModules(anim) {
-  const M = mats();
-  const out = { pickables: [] };
+  const M = mats(), MT = anim.def.mounts, L = anim.def.labels;
+  const out = { pickables: [], behind: { music: MT.music.behind, screws: MT.screws.behind } };
 
   // ---------------- music box on the spine ----------------
   const mb = new THREE.Group(); mb.name = 'MusicBox';
@@ -100,7 +101,7 @@ export function buildModules(anim) {
   crankMesh.userData.pick = { type: 'crank' }; crankMesh.userData.label = 'Wind-up crank'; crank.add(crankMesh);
   // little wire harness to the spine
   mb.add(multi([[new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.07, -0.03, -0.05), new THREE.Vector3(-0.1, -0.06, -0.06), new THREE.Vector3(-0.09, -0.11, -0.05)]), 12, 0.003, 6)]], [M.wire]));
-  mount(anim, anim.bone('Spine_Bn'), mb, new THREE.Vector3(0, 1.0, 0.17));
+  mount(anim, MT.music, mb);
   out.music = { root: mb, lidPivot, lid, crank, crankMesh, cylinder: cyl, combSlot };
   out.pickables.push(lid, crankMesh);
 
@@ -109,7 +110,7 @@ export function buildModules(anim) {
   fb.add(multi([[box(0.11, 0.07, 0.03)], [box(0.008, 0.02, 0.012, -0.024, 0, 0.019), box(0.008, 0.02, 0.012, 0.024, 0, 0.019)], [box(0.07, 0.012, 0.001, 0, -0.026, 0.0155)]], [M.plastic, M.brass, M.brass]));
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.005, 10, 8), M.ledRed); led.position.set(0.042, 0.024, 0.016); fb.add(led);
   const fuseSlot = new THREE.Object3D(); fuseSlot.position.set(0, 0, 0.024); fb.add(fuseSlot);
-  mount(anim, anim.bone('Hip_Bn'), fb, new THREE.Vector3(0, 0.6, 0.12));
+  mount(anim, MT.fuse, fb);
   out.fuse = { root: fb, slot: fuseSlot, led };
 
   // ---------------- servo bracket with screws on the endo head ----------------
@@ -119,10 +120,10 @@ export function buildModules(anim) {
   for (const x of [-0.045, 0, 0.045]) {
     const s = multi([[new THREE.CylinderGeometry(0.009, 0.009, 0.004, 14).translate(0, 0.002, 0), new THREE.CylinderGeometry(0.0035, 0.0035, 0.03, 8).translate(0, -0.015, 0)], [box(0.012, 0.0015, 0.002, 0, 0.0042, 0)]], [M.steel, M.plastic]);
     const holder = new THREE.Group(); holder.position.set(x, 0.005, 0.01); holder.add(s); br.add(holder);
-    s.userData.pick = { type: 'screw' }; s.userData.label = 'Loose screw (use Screwdriver)';
+    s.userData.pick = { type: 'screw' }; s.userData.label = 'Loose screw (use Screwdriver)'; s.userData.word = L.screwItem;
     const screw = { mesh: s, holder, tight: true, t: 0 }; s.userData.pick.screw = screw; screws.push(screw); out.pickables.push(s);
   }
-  mount(anim, anim.bone('Endo_Head_Bn'), br, new THREE.Vector3(-0.81, 1.495, 0.14));
+  mount(anim, MT.screws, br);
   out.screws = screws;
   return out;
 }
@@ -131,5 +132,6 @@ export function setScrew(screw, tight, amt = tight ? 1 : 0) {
   screw.tight = tight;
   // loose: backed out 12 mm and tilted; tight: flush
   const k = 1 - amt; screw.mesh.position.y = 0.02 * k; screw.mesh.rotation.set(0.35 * k, screw.mesh.rotation.y, 0.12 * k);
-  screw.mesh.userData.label = tight ? 'Screw (tight)' : 'Loose screw (use Screwdriver)';
+  const w = screw.mesh.userData.word || 'screw';
+  screw.mesh.userData.label = tight ? `${w[0].toUpperCase() + w.slice(1)} (tight)` : `Loose ${w} (use Screwdriver)`;
 }
