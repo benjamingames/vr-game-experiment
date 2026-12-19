@@ -11,6 +11,7 @@ Each game lives in its own folder and is published together on GitHub Pages.
 | **VR Ball Room: Procedural** (same game with no asset files: all textures, models, sky and lighting are generated in code) | [`vr-ball-room-procedural/`](vr-ball-room-procedural/) | [/vr-ball-room-procedural/](https://benjamingames.github.io/vr-game-experiment/vr-ball-room-procedural/) |
 | **A Game About Digging a Hole** (single-file game: layered rock strata, instanced grass, spoil heap, spatial audio, Dig Log board, volume and graphics settings) | [`diggingahole/`](diggingahole/) | [/diggingahole/](https://benjamingames.github.io/vr-game-experiment/diggingahole/) |
 | **Animatronic Repair Shop** (collect broken animatronic parts from the pizzeria stage, rebuild them in your garage; no build step) | [`fnaf-repair/`](fnaf-repair/) | [/fnaf-repair/](https://benjamingames.github.io/vr-game-experiment/fnaf-repair/) |
+| **FNAF Repair** (Parts & Service room: pose and pull apart Mangle, remove her armor, fix her music box, fuse and screws; desktop and VR; no build step) | [`fnaf-repair-room/`](fnaf-repair-room/) | [/fnaf-repair-room/](https://benjamingames.github.io/vr-game-experiment/fnaf-repair-room/) |
 | **Boss Arena** (circular metal stage, fence and gates, smiley-ball crowd, Minecraft player vs Springtrap and the Demogorgon; no build step) | [`boss-arena/`](boss-arena/) | [/boss-arena/](https://benjamingames.github.io/vr-game-experiment/boss-arena/) |
 | **FNAF Morphs** (VR only: wear Spring Bonnie / Springtrap in the FNAF 1 pizzeria, ≡ menu to pick morphs, springlock failure after 1:30; no build step) | [`fnaf-morphs/`](fnaf-morphs/) | [/fnaf-morphs/](https://benjamingames.github.io/vr-game-experiment/fnaf-morphs/) |
 | **Sphere Tag** (Gorilla-style locomotion; stump forest, tiny metal-house town with the Gorilla Store, zipline canyon; Be the Monster mode with gore in Backrooms, Caves and Haunted House maps; wardrobe with RGB sliders and random faces; infinite test coins; no build step) | [`sphere-tag/`](sphere-tag/) | [/sphere-tag/](https://benjamingames.github.io/vr-game-experiment/sphere-tag/) |
@@ -19,7 +20,7 @@ Each game lives in its own folder and is published together on GitHub Pages.
 ## How publishing works
 
 Every push to `main` runs `.github/workflows/deploy-pages.yml`, which builds
-`vr-ball-game/` and `vr-ball-room-procedural/`, copies `diggingahole/`, `fnaf-repair/`, `boss-arena/`, `fnaf-morphs/` and `sphere-tag/` as-is, adds the landing page (`index.html`),
+`vr-ball-game/` and `vr-ball-room-procedural/`, copies `diggingahole/`, `fnaf-repair/`, `fnaf-repair-room/`, `boss-arena/`, `fnaf-morphs/` and `sphere-tag/` as-is, adds the landing page (`index.html`),
 and publishes everything as one Pages site.
 
 ## Helper scripts

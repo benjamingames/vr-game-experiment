@@ -6,6 +6,7 @@ name: Deploy to GitHub Pages
 #   /vr-ball-room-procedural/  built IWSDK app (asset-free variant)
 #   /diggingahole/     single-file game
 #   /fnaf-repair/      static game (ES modules, no build)
+#   /fnaf-repair-room/ FNAF Repair: Mangle service room (ES modules, no build)
 #   /boss-arena/       static game (ES modules, no build)
 #   /fnaf-morphs/      static VR-only game (ES modules, no build)
 #   /sphere-tag/       static game (ES modules, no build)
@@ -63,11 +64,12 @@ jobs:
           NODE_ENV: production
       - name: Assemble site
         run: |
-          mkdir -p _site/vr-ball-game _site/vr-ball-room-procedural _site/diggingahole _site/fnaf-repair _site/boss-arena _site/fnaf-morphs _site/sphere-tag
+          mkdir -p _site/vr-ball-game _site/vr-ball-room-procedural _site/diggingahole _site/fnaf-repair _site/fnaf-repair-room _site/boss-arena _site/fnaf-morphs _site/sphere-tag
           cp -r vr-ball-game/dist/. _site/vr-ball-game/
           cp -r vr-ball-room-procedural/dist/. _site/vr-ball-room-procedural/
           cp diggingahole/index.html _site/diggingahole/index.html
           cp -r fnaf-repair/index.html fnaf-repair/js fnaf-repair/lib fnaf-repair/models _site/fnaf-repair/
+          cp -r fnaf-repair-room/index.html fnaf-repair-room/js fnaf-repair-room/lib fnaf-repair-room/models _site/fnaf-repair-room/
           cp -r boss-arena/index.html boss-arena/js boss-arena/lib boss-arena/models _site/boss-arena/
           cp -r fnaf-morphs/index.html fnaf-morphs/js fnaf-morphs/lib fnaf-morphs/models _site/fnaf-morphs/
           cp -r sphere-tag/index.html sphere-tag/js sphere-tag/lib sphere-tag/models sphere-tag/LICENSE-GorillaLocomotion.txt _site/sphere-tag/
