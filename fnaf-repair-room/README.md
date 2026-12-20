@@ -3,7 +3,7 @@
 A parts-and-service room where broken animatronics come in for repair. Runs in a desktop browser
 and on the Meta Quest 3 (WebXR). No build step: plain ES modules plus three.js r170 in `lib/`.
 
-Animatronics: **Mangle** (`models/mangle.glb`) and **Springtrap** (`models/springtrap.glb`). Press NEXT BOT on the console to switch, or open the game with `?bot=mangle` / `?bot=springtrap`. New ones are added in `js/defs.js`.
+Animatronics (pick one on the start screen, or press NEXT BOT on the console): Mangle, Springtrap, Freddy, Fredbear, Withered Golden Freddy, Spring Bonnie, Lefty, Foxy, Toy Bonnie, Glamrock Freddy and Burntrap. Each is defined in `js/defs.js`; `?bot=<key>` opens one directly.
 
 ## What you can do
 - **Hand tool:** grab any part of the endoskeleton to pose it (CCD IK up to 3 bones), carry loose parts, open the music box lid, wind the crank.
@@ -24,7 +24,7 @@ is cut out as a **chest panel** that opens like a door.
 1. Music box inside his chest: open the chest panel, then same steps as Mangle.
 2. Fuse block on his hip.
 3. Springlocks on his cheek, behind the mask: open the mask and tighten the three screws.
-He has no animations in the model, so his power test uses procedural motion (looking around, talking, lowering his arms; glitching when broken).
+No character uses its model's built-in animations: the power test moves every one with code instead (head turning, jaw talking, arms swinging; glitching when broken).
 
 Mangle's endoskeleton is already exposed, so she has no torso cover to open.
 
@@ -37,3 +37,11 @@ Mangle's endoskeleton is already exposed, so she has no torso cover to open.
 - `js/audio.js`: all sounds synthesized with WebAudio
 
 URL options: `?quality=low|high`.
+
+## Adding a character
+Models are shrunk before going in the repo (animations removed, textures resized to 1024 px WebP, very dense
+meshes simplified) with a small gltf-transform script. In `js/defs.js` a character needs its height in metres,
+which materials are endoskeleton (`endoTest`), which are eyes (`eyeTest`), and a torso band for the chest panel.
+Models without a skeleton also get a `humanoid({...})` joint list. Positions use normalized space (height 1, feet at 0,
+facing +z), and the music box, fuse block and neck servo are placed automatically from the model's shape.
+Characters whose endoskeleton is already showing (Foxy, Burntrap, Mangle) get no chest panel; their music box sits on the chest.

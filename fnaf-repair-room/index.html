@@ -31,6 +31,7 @@ button.primary{background:#c42b2b;border-color:#ff6a5a} button:hover{filter:brig
 #help{position:absolute;right:18px;bottom:18px;background:rgba(10,12,16,.6);padding:10px 14px;border-radius:8px;font-size:13px;color:var(--dim);line-height:1.5}
 #toast{position:absolute;left:50%;top:22px;transform:translate(-50%,-20px);opacity:0;transition:.25s;background:rgba(10,12,16,.85);border:1px solid #3a3f46;padding:10px 18px;border-radius:8px;font-size:16px;max-width:80vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+select{font:600 16px 'Segoe UI',sans-serif;padding:8px 10px;border-radius:8px;background:#1a1d22;color:var(--bone);border:2px solid #3a3f46;margin-left:8px}.pick{color:var(--dim);font-weight:600}
 #paused{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font-size:22px;font-weight:700;cursor:pointer}
 </style>
 </head>
@@ -40,8 +41,9 @@ button.primary{background:#c42b2b;border-color:#ff6a5a} button:hover{filter:brig
   <div class="card">
     <div class="eyebrow">Parts &amp; Service</div>
     <h1>FNAF <span>REPAIR</span></h1>
-    <p>Broken animatronics come in for service. Pose them, pull them apart, pop off their armor to get at the endoskeleton, then fix the music box, swap the fuse and tighten the loose screws. Springtrap's mask and chest open up too. Run a power test when the screen says everything is OK. Press NEXT BOT on the console to switch animatronics.</p>
+    <p>Broken animatronics come in for service. Pose them, pull them apart, pop off their armor to get at the endoskeleton, then fix the music box, swap the fuse and tighten the loose screws. Springtrap's mask opens, and most suits have a chest panel that opens. Run a power test when the screen says everything is OK. Press NEXT BOT on the console to switch animatronics.</p>
     <div id="loading"><div class="bar"><div id="loadfill"></div></div><p style="margin-top:8px" id="loadtext">Loading...</p></div>
+    <label class="pick" id="pickrow">Animatronic <select id="bot"></select></label>
     <div class="btns" id="buttons" hidden>
       <button class="primary" id="play">Play on PC</button>
       <button id="vr" hidden>Enter VR</button>
@@ -49,7 +51,7 @@ button.primary{background:#c42b2b;border-color:#ff6a5a} button:hover{filter:brig
     <div class="keys">
       <b>PC</b><span>WASD move, mouse look, hold Left Click to grab, scroll to push/pull, 1/2/3 or Q switch tool, C crouch, F flashlight</span>
       <b>VR</b><span>Left stick move, right stick turn, Grip or Trigger to grab (point the laser to reach far parts), A/X switch tool, right stick up/down pushes held parts away</span>
-      <b>Bots</b><span>Mangle and Springtrap. Use NEXT BOT on the console, or add ?bot=mangle to the address.</span>
+      <b>Bots</b><span>Pick one above, or press NEXT BOT on the console in the room.</span>
       <b>Tools</b><span>Hand poses limbs and moves parts. Pull Apart yanks any piece off. Screwdriver tightens screws.</span>
     </div>
   </div>

@@ -64,14 +64,15 @@ export function makeItem(kind) {
 
 // attach obj (built in body space at bodyPos) to bone
 function mount(anim, m, obj) {
-  const def = anim.def, bone = anim.bones.find(b => b.name.startsWith(m.bone));
+  const def = anim.def, bone = m.boneObj || anim.bones.find(b => b.name.startsWith(m.bone));
   obj.position.fromArray(m.pos); if (m.rot) obj.rotation.set(...m.rot); obj.scale.setScalar((def.moduleScale || 1) * (m.s || 1)); obj.updateMatrix();
   obj.applyMatrix4(anim.bodyMatrix);
   bone.attach(obj); obj.updateMatrixWorld(true);
 }
 
 export function buildModules(anim) {
-  const M = mats(), MT = anim.def.mounts, L = anim.def.labels;
+  const M = mats(), L = anim.def.labels;
+  const MT = anim.def.autoMounts ? autoMounts(anim) : anim.def.mounts;
   const out = { pickables: [], behind: { music: MT.music.behind, screws: MT.screws.behind } };
 
   // ---------------- music box on the spine ----------------
@@ -126,6 +127,23 @@ export function buildModules(anim) {
   mount(anim, MT.screws, br);
   out.screws = screws;
   return out;
+}
+
+// Place the music box, fuse block and servo bracket from measurements of the model (normalized space).
+function autoMounts(anim) {
+  const d = anim.def, t = anim.torso, V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const hasPanel = !!anim.hinge('Chest panel');
+  const music = hasPanel ? [0, t.ym, t.zc + (t.zf - t.zc) * 0.05] : [0, t.ym, t.zfAll + 0.03];
+  const [, hz] = anim.zRange(d.hipY - 0.03, d.hipY + 0.03, 0.09);
+  const fuse = [0, d.hipY, hz + 0.012];
+  const [bz] = anim.zRange(d.headBack, d.headBack + 0.08, 0.07);
+  const screws = [0, d.headBack + 0.04, bz - 0.01];
+  const B = p => anim.nearestPieceBone(V(...p));
+  return {
+    music: { pos: music, boneObj: hasPanel ? anim.hinge('Chest panel').def.boneObj || B(music) : B(music), behind: hasPanel ? 'Chest panel' : null },
+    fuse: { pos: fuse, boneObj: B(fuse) },
+    screws: { pos: screws, rot: [-Math.PI / 2, 0, 0], boneObj: B([0, d.headBack + 0.06, bz + 0.03]) },
+  };
 }
 
 export function setScrew(screw, tight, amt = tight ? 1 : 0) {

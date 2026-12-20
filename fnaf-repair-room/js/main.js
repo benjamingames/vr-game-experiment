@@ -64,7 +64,7 @@ async function getUnit(key, onProgress) {
   }
   return units[key];
 }
-const startKey = DEFS[Q.get('bot')] ? Q.get('bot') : (localStorage.getItem('fnaf-repair-bot') || 'springtrap');
+let startKey = Q.get('bot'); try { startKey = startKey || localStorage.getItem('fnaf-repair-bot'); } catch {} if (!DEFS[startKey]) startKey = 'springtrap';
 { const u = await getUnit(DEFS[startKey] ? startKey : 'springtrap', f => loadBar.style.width = (f * 95).toFixed(0) + '%'); anim = u.anim; mod = u.mod; def = u.def; world.turntable.add(anim.group); }
 loadBar.style.width = '100%';
 const She = () => def.key === 'mangle' ? 'She' : 'He', her = () => def.key === 'mangle' ? 'her' : 'him';
@@ -406,35 +406,26 @@ function spark(pos, n = 30) {
   scene.add(p); sparks.push({ p, v, t: 0 }); sfx.zap();
 }
 
-async function playClip(name, secs, loop = true) {
-  const clip = anim.clips[name]; if (!clip) return;
-  const a = anim.mixer.clipAction(clip); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.play();
-  await new Promise(r => setTimeout(r, secs * 1000)); a.stop();
-}
 // power-test motion: the model's own clips when it has them, otherwise procedural motion on the rig
 let proc = null;
 function animate(kind, secs) {
-  const clip = def.clips && def.clips[kind];
-  if (clip && anim.clips[clip]) return playClip(clip, secs);
   return new Promise(res => { proc = { kind, t: 0, dur: secs, base: anim.saveBones(), done: res }; });
 }
 const _pq = new THREE.Quaternion(), AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 function stepProc(dt) {
   if (!proc) return; proc.t += dt; const t = proc.t, e = Math.min(1, t / 0.8, (proc.dur - t) / 0.8);
   anim.loadBones(proc.base);
-  const rot = (n, ax, a) => { const b = anim.bones.find(b => b.name === n); if (b) b.quaternion.multiply(_pq.setFromAxisAngle(AX[ax], a)); };
+  // rotations about room axes (y up, x to the side, z toward the front), so they work for any rig
+  const R = anim.roles, rot = (bone, ax, a) => { for (const b of [].concat(bone || [])) anim.rotWorld(b, AX[ax], a); };
   if (proc.kind === 'ok') {
-    rot('Head', 'y', Math.sin(t * 1.3) * 0.45 * e); rot('Head', 'x', Math.sin(t * 0.8) * 0.12 * e);
-    rot('Jaw', 'x', (Math.sin(t * 11) > 0.2 ? 0.28 : 0.04) * e);
-    rot('UpperArm_L', 'z', -1.1 * e); rot('UpperArm_R', 'z', 1.1 * e);
-    rot('Forearm_L', 'y', -0.5 * e + Math.sin(t * 3) * 0.2 * e); rot('Forearm_R', 'y', 0.5 * e);
-    rot('Ear_L', 'z', Math.sin(t * 2) * 0.15 * e); rot('Ear_R', 'z', -Math.sin(t * 2.3) * 0.15 * e);
-    rot('Chest', 'y', Math.sin(t * 0.7) * 0.12 * e);
+    rot(R.chest, 'y', Math.sin(t * 0.7) * 0.12 * e);
+    rot(R.armL, 'x', -Math.sin(t * 1.6) * 0.35 * e); rot(R.armR, 'x', Math.sin(t * 1.6) * 0.35 * e);
+    rot(R.head, 'y', Math.sin(t * 1.3) * 0.45 * e); rot(R.head, 'x', Math.sin(t * 0.8) * 0.12 * e);
+    rot(R.jaw, 'x', (Math.sin(t * 11) > 0.2 ? 0.28 : 0.04) * e);
   } else {
     const j = () => (Math.random() - 0.5) * 2;
-    rot('Head', 'x', j() * 0.5); rot('Head', 'z', j() * 0.4); rot('Jaw', 'x', Math.random() * 0.6);
-    rot('UpperArm_L', 'z', j() * 0.7); rot('UpperArm_R', 'z', j() * 0.7); rot('Forearm_L', 'y', j() * 0.8); rot('Forearm_R', 'y', j() * 0.8);
-    rot('Chest', 'z', j() * 0.15); rot('Ear_L', 'x', j() * 0.5); rot('Ear_R', 'x', j() * 0.5);
+    rot(R.chest, 'z', j() * 0.12); rot(R.armL, 'x', j() * 0.6); rot(R.armR, 'x', j() * 0.6); rot(R.armL, 'z', j() * 0.3); rot(R.armR, 'z', j() * 0.3);
+    rot(R.head, 'x', j() * 0.45); rot(R.head, 'z', j() * 0.35); rot(R.jaw, 'x', Math.random() * 0.5);
   }
   anim.group.updateMatrixWorld(true);
   if (t >= proc.dur) { anim.loadBones(proc.base); const d = proc.done; proc = null; d(); }
@@ -651,7 +642,7 @@ function frame() {
   if (st.cylSpin > 0) { st.cylSpin -= dt; mod.music.cylinder.rotation.x += dt * 0.9; }
   world.turntable.rotation.y += (st.turnTarget - world.turntable.rotation.y) * Math.min(1, dt * 3);
 
-  anim.mixer.update(dt); stepProc(dt); anim.updateHinges(dt);
+  stepProc(dt); anim.updateHinges(dt);
   stepPhysics(dt);
   world.update(t);
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').classList.remove('show'); }
@@ -663,6 +654,8 @@ newJob(true);
 setMode(0);
 drawScreen(); drawWrist();
 $('loading').hidden = true; $('buttons').hidden = false;
+{ const sel = $('bot'); for (const [k, d] of Object.entries(DEFS)) sel.add(new Option(d.title, k, false, k === def.key)); sel.value = def.key;
+  sel.onchange = async () => { sel.disabled = true; $('play').disabled = true; $('play').textContent = 'Loading...'; await swapUnit(sel.value); sel.disabled = false; $('play').disabled = false; $('play').textContent = 'Play on PC'; }; }
 $('play').onclick = () => { initAudio(); $('menu').hidden = true; $('hud').hidden = false; canvas.requestPointerLock(); toast('Read the green screen for the job. Hold click to grab, 1/2/3 switch tools.', 6); };
 if (navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(() => false)) {
   $('vr').hidden = false;
@@ -677,4 +670,4 @@ if (navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(
 renderer.setAnimationLoop(frame);
 
 // test hooks for automated screenshots
-window.__game = { get anim() { return anim; }, get mod() { return mod; }, get def() { return def; }, swapUnit, aim(v) { scene.updateMatrixWorld(); const c = camera.getWorldPosition(V()); const d = V().copy(v).sub(c); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }, wp(o) { return o.getWorldPosition(V()); }, toast, drawScreen, st, world, camera, rig, scene, renderer, setMode, pressButton, newJob, frees, desk, grabStart, grabEnd, setView(x, y, z, yw, p) { rig.position.set(x, 0, z); camera.position.y = y; yaw = yw; pitch = p; }, frame };
+window.__game = { animate: (k, s) => animate(k, s), get anim() { return anim; }, get mod() { return mod; }, get def() { return def; }, swapUnit, aim(v) { scene.updateMatrixWorld(); const c = camera.getWorldPosition(V()); const d = V().copy(v).sub(c); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }, wp(o) { return o.getWorldPosition(V()); }, toast, drawScreen, st, world, camera, rig, scene, renderer, setMode, pressButton, newJob, frees, desk, grabStart, grabEnd, setView(x, y, z, yw, p) { rig.position.set(x, 0, z); camera.position.y = y; yaw = yw; pitch = p; }, frame };
