@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadFigures } from './figure.js';
-import { startPhysics, addFigure, rebuild, reshape, place as settle, hold, release, resetLoose, stepPhysics, debug } from './physics.js';
+import { startPhysics, addFigure, rebuild, reshape, place as settle, hold, release, steer, shove, addCat, moveCat, things, resetLoose, stepPhysics, debug } from './physics.js';
+import { loadCat } from './cat.js';
 import { buildRoom, buildButtons, DESK } from './room.js';
 
 const $ = id => document.getElementById(id), KEY = 'desk-poser-v1', HOME = 1.5;
@@ -47,9 +48,7 @@ function load() {
 
 // ---- letting go: from here the physics decides what happens
 const up = new THREE.Vector3(0, 1, 0), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), tq = new THREE.Quaternion();
-const overDesk = p => Math.abs(p.x) < DESK.w / 2 + .03 && Math.abs(p.z) < DESK.d / 2 + .03;
 const busy = f => tools.some(t => t.fig === f || t.pose && t.pose.p.fig === f) || drag && (drag.fig === f || drag.p && drag.p.fig === f);
-function lift1(f) { const y = overDesk(f.group.position) && f.group.position.y > DESK.y - .15 ? DESK.y : 0, low = f.lowest(); if (low < y) f.group.position.y += y - low; }     // nothing gets pushed through the desk
 
 // ---- grabbing, shared by mouse, controllers and hands
 let hover = new Set();
@@ -109,15 +108,15 @@ class Tool {      // one controller or one hand
       if ((wantFig && !this.wasFig || wantPose && !this.wasPose) && near) { const f = near.piece.fig; if (wantFig || !near.piece.joint) this.take(f); else { this.pose = { p: near.piece, local: near.piece.node.worldToLocal(this.point.clone()) }; hold(f); touch(f); } this.buzz(.35, 18); }
     }
     this.wasPose = wantPose; this.wasFig = wantFig;
-    if (this.fig) { const f = this.fig; f.group.quaternion.copy(this.quat).multiply(this.offQ); f.group.position.copy(this.offP).applyQuaternion(this.quat).add(this.point); touch(f); }
+    if (this.fig) { const f = this.fig; steer(f, t1.copy(this.offP).applyQuaternion(this.quat).add(this.point), tq.copy(this.quat).multiply(this.offQ)); touch(f); }
     this.dq = dq; return this.pose ? this.pose.p : this.fig ? null : near && near.piece;
   }
-  solve() { if (!this.pose) return; const { p, local } = this.pose; p.fig.pull(p, local, this.point, this.dq); touch(p.fig); if (!tools.some(t => t.fig === p.fig)) lift1(p.fig); reshape(p.fig); }
+  solve() { if (!this.pose) return; const { p, local } = this.pose; p.fig.pull(p, local, this.point, this.dq); touch(p.fig); reshape(p.fig); }
   take(f) {
     const other = tools.find(t => t !== this && t.fig === f); if (other) other.fig = null; this.fig = f; hold(f);
     tq.copy(this.quat).invert(); this.offQ = tq.clone().multiply(f.group.quaternion); this.offP = f.group.position.clone().sub(this.point).applyQuaternion(tq); touch(f);
   }
-  letGo() { const f = this.fig, g = this.pose && this.pose.p.fig; this.fig = this.pose = null; if (f && !busy(f)) release(f, this.vel, this.spin, this.point); if (g && !busy(g)) release(g); }
+  letGo() { const f = this.fig, g = this.pose && this.pose.p.fig; this.fig = this.pose = null; if (f && !busy(f)) { const c = f.phys.body.worldCom(); release(f, t2.crossVectors(this.spin, t1.set(c.x - this.point.x, c.y - this.point.y, c.z - this.point.z)).add(this.vel), this.spin); } if (g && !busy(g)) release(g); }
   buzz(a, ms) { const h = this.src && this.src.gamepad && this.src.gamepad.hapticActuators && this.src.gamepad.hapticActuators[0]; if (h && h.pulse) h.pulse(a, ms); }
 }
 const tools = [new Tool(0), new Tool(1)]; tools.forEach(t => { t.drawHand(false); t.wand.visible = false; });
@@ -133,10 +132,10 @@ function pressButtons(dt) {
 
 // ---- mouse and touch
 const view = { t: new THREE.Vector3(0, .93, 0), yaw: 0, pitch: .24, r: 2.05 }, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), ptr = new Map(); let look = null, spread = 0;
-function endDrag() { const d = drag; drag = null; if (d) { if (d.fig) release(d.fig, d.v, null, d.fig.group.position); else release(d.p.fig); } }
+function endDrag() { const d = drag; drag = null; if (d) { if (d.fig) release(d.fig, d.v); else release(d.p.fig); } }
 function place() { const c = Math.cos(view.pitch); camera.position.set(view.t.x + Math.sin(view.yaw) * c * view.r, view.t.y + Math.sin(view.pitch) * view.r, view.t.z + Math.cos(view.yaw) * c * view.r); camera.position.set(THREE.MathUtils.clamp(camera.position.x, -2.4, 2.4), THREE.MathUtils.clamp(camera.position.y, .3, 2.4), THREE.MathUtils.clamp(camera.position.z, -.95, 3.3)); camera.lookAt(view.t); }
 function aim(e) { ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ndc, camera); }
-function pick() { const h = ray.intersectObjects([...figs.map(f => f.group), ...buttons.map(b => b.g)], true)[0]; return h; }
+function pick() { return ray.intersectObjects([...figs.map(f => f.group), ...buttons.map(b => b.g)], true)[0]; }
 const el = renderer.domElement;
 el.addEventListener('contextmenu', e => e.preventDefault());
 el.addEventListener('pointerdown', e => {
@@ -144,7 +143,7 @@ el.addEventListener('pointerdown', e => {
   aim(e); const h = e.button === 0 && pick();
   if (h && h.object.userData.button) { const b = h.object.userData.button; b.click = .12; b.act(); return; }
   if (h && h.object.userData.piece) { const p = h.object.userData.piece; touch(p.fig);
-    hold(p.fig); if (!p.joint || e.shiftKey) { if (e.shiftKey) plane.set(up, -h.point.y); else plane.setFromNormalAndCoplanarPoint(t1.set(Math.sin(view.yaw), 0, Math.cos(view.yaw)), h.point); drag = { fig: p.fig, off: p.fig.group.position.clone().sub(h.point), goal: p.fig.group.position.clone(), v: new THREE.Vector3() }; }
+    hold(p.fig); if (!p.joint || e.shiftKey) { if (e.shiftKey) plane.set(up, -h.point.y); else plane.setFromNormalAndCoplanarPoint(t1.set(Math.sin(view.yaw), 0, Math.cos(view.yaw)), h.point); drag = { fig: p.fig, off: p.fig.group.position.clone().sub(h.point), goal: p.fig.group.position.clone(), at: p.fig.group.position.clone(), v: new THREE.Vector3() }; }
     else { const g = p.lever(p.node.worldToLocal(h.point.clone())), w = p.node.localToWorld(g.clone()); plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(t1), h.point); drag = { p, local: g, off: w.sub(h.point) }; }
     el.style.cursor = 'grabbing'; return; }
   look = [e.clientX, e.clientY];
@@ -180,13 +179,31 @@ function walk(dt) {      // left stick moves, right stick turns in steps; both a
     else if (Math.abs(x) > .7) { if (!turned) { turned = true; const a = -Math.sign(x) * Math.PI / 6; camera.getWorldPosition(t1); rig.position.sub(t1).applyAxisAngle(up, a).add(t1); rig.position.y = 0; rig.rotation.y += a; } } else if (Math.abs(x) < .3) turned = false; }
 }
 
+// ---- Lucy
+let cat = null, watch = false; const head = new THREE.Vector3();
+const catWorld = {
+  desk: DESK, viewer: () => (renderer.xr.isPresenting ? camera.getWorldPosition(head) : head.copy(camera.position)).clone(),
+  // she keeps out from under your feet
+  free: (a, b) => { if (!renderer.xr.isPresenting) return true; const h = catWorld.viewer(), dx = b[0] - a[0], dz = b[1] - a[1], t = THREE.MathUtils.clamp(((h.x - a[0]) * dx + (h.z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(a[0] + dx * t - h.x, a[1] + dz * t - h.z) > .42; },
+  // room to land on the desk without touching anything
+  clear: (x, z) => things().every(o => o.p.y < .5 || Math.abs(o.p.x - x) > o.r + .2 || Math.abs(o.p.z - z) > .15),
+  targets: () => things().filter(o => o.fig && !o.held && o.p.y > DESK.y - .1).map(o => { const u = t1.set(0, 1, 0).applyQuaternion(o.fig.group.quaternion).y; return { fig: o.fig, upright: u > .8, at: o.p.clone().setY(o.p.y + o.h * .55) }; }),
+  hit: (f, dir) => { shove(f, dir, .8 + Math.random() * .35); touch(f); },
+};
+function updateCat(dt) {
+  cat.update(dt); moveCat(cat); dirty = true; const n = renderer.xr.isPresenting ? 5 : 9; cat.shells.forEach((s, i) => { s.visible = i === 0 || (n === 9 ? true : i % 2 === 1); });
+  if (watch && !renderer.xr.isPresenting) { const p = cat.group.position; view.t.lerp(t1.set(p.x, p.y + .2, p.z), 1 - Math.exp(-4 * dt)); view.r += (Math.min(view.r, 1.25) - view.r) * Math.min(1, dt * 3); place(); }
+}
+$('lucy').onclick = () => { watch = !watch; $('lucy').setAttribute('aria-pressed', watch); $('lucy').textContent = watch ? 'Back to desk' : 'Watch Lucy'; if (!watch) { view.t.set(0, .93, 0); view.yaw = 0; view.pitch = .24; view.r = 2.05; place(); } };
+
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), .05);
   if (figs.length) {
     if (renderer.xr.isPresenting) { walk(dt); rig.updateMatrixWorld(true); const g = new Set(); for (const t of tools) { const p = t.update(dt); if (p) g.add(p); } glow(g); for (const t of tools) t.solve(); }
-    else if (drag && drag.to) { drag.p.fig.pull(drag.p, drag.local, drag.to, null); drag.to = null; touch(drag.p.fig); lift1(drag.p.fig); reshape(drag.p.fig); }
-    else if (drag && drag.fig) { const g = drag.fig.group.position; t1.copy(g); g.lerp(drag.goal, 1 - Math.exp(-22 * dt)); lift1(drag.fig); drag.v.lerp(t2.copy(g).sub(t1).divideScalar(Math.max(dt, .004)), .4); touch(drag.fig); }
+    else if (drag && drag.to) { drag.p.fig.pull(drag.p, drag.local, drag.to, null); drag.to = null; touch(drag.p.fig); reshape(drag.p.fig); }
+    else if (drag && drag.fig) { t1.copy(drag.at); drag.at.lerp(drag.goal, 1 - Math.exp(-22 * dt)); steer(drag.fig, drag.at); drag.v.lerp(t2.copy(drag.at).sub(t1).divideScalar(Math.max(dt, .004)), .4); touch(drag.fig); }
+    if (cat) updateCat(dt);
     if (stepPhysics(dt, f => { f.reset(); layout(f, figs.indexOf(f), figs.length); touch(f); }, () => { saveAt = performance.now() + 200; })) dirty = true; pressButtons(dt);
     if (saveAt && performance.now() > saveAt) { saveAt = 0; save(); }
   }
@@ -195,8 +212,8 @@ function frame() {
 }
 fit(); place(); renderer.setSize(innerWidth, innerHeight); labels();
 if (matchMedia('(pointer:coarse)').matches) $('hint').textContent = 'Drag any arm, leg or head to pose it. Drag the hips to pick a figure up, then let go to drop it. Drag empty space to look around, and pinch to zoom.';
-Promise.all([loadFigures('./figures/', p => { document.querySelector('#load i').style.width = p * 100 + '%'; }), startPhysics(DESK, { ...room, buttons })]).then(([f]) => {
-  figs = f; figs.forEach(x => scene.add(x.group)); load(); figs.forEach(addFigure); labels(); $('load').remove(); dirty = true;
+Promise.all([loadFigures('./figures/', p => { document.querySelector('#load i').style.width = p * 100 + '%'; }), startPhysics(DESK, { ...room, buttons }), loadCat('./figures/')]).then(([f, , c]) => {
+  figs = f; figs.forEach(x => scene.add(x.group)); load(); figs.forEach(addFigure); cat = c; scene.add(cat.group); addCat(cat); cat.start(catWorld); labels(); $('load').remove(); dirty = true;
 }).catch(e => { console.error(e); $('load').textContent = 'The figures did not load. Check your connection and reload the page.'; });
 renderer.setAnimationLoop(frame);
-if (new URLSearchParams(location.search).has('test')) window.__desk = { hold, release, debug,  get figs() { return figs; }, tools, buttons, view, place, camera, rig, renderer, THREE, get size() { return size; }, get free() { return free; } };
+if (new URLSearchParams(location.search).has('test')) window.__desk = { step(dt, calm) { if (cat) { cat.update(dt); moveCat(cat); } stepPhysics(dt, f => { f.reset(); layout(f, figs.indexOf(f), figs.length); }, () => {}); if (!calm) scene.updateMatrixWorld(true); }, hold, release, debug, scene, get cat() { return cat; }, updateCat,  get figs() { return figs; }, tools, buttons, view, place, camera, rig, renderer, THREE, get size() { return size; }, get free() { return free; } };

@@ -2,7 +2,7 @@
 // printed ones should, so the pose holds while the whole figure tips, tumbles and slides on its true balance.
 import * as THREE from 'three';
 import RAPIER from '../lib/rapier.module.js';
-const STEP = 1 / 120, inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), a = new THREE.Vector3();
+const STEP = 1 / 120, inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), a = new THREE.Vector3(), w0 = new THREE.Vector3(), q0 = new THREE.Quaternion();
 const DENSITY = 900;                       // kg/m3: small parts with 4 walls and 15% infill come out mostly plastic
 let world, acc = 0; const bodies = [];
 
@@ -49,33 +49,40 @@ export function reshape(f) {               // a joint moved: move that piece's h
   f.pieces.forEach((pc, i) => { rel.multiplyMatrices(inv, pc.node.matrixWorld).decompose(p, q, s); const c = f.phys.cols[i]; c.setTranslationWrtParent({ x: p.x * f.scale, y: p.y * f.scale, z: p.z * f.scale }); c.setRotationWrtParent(q); });
 }
 export function place(f) {                 // put it exactly here and leave it undisturbed until something touches it
-  const b = f.phys.body; f.phys.held = false; f.phys.lost = 0; b.setBodyType(RAPIER.RigidBodyType.Dynamic, false); b.setTranslation(f.group.position, false); b.setRotation(f.group.quaternion, false);
+  const b = f.phys.body; f.phys.held = false; f.phys.goal = null; f.phys.lost = 0; b.setGravityScale(1, false); b.setTranslation(f.group.position, false); b.setRotation(f.group.quaternion, false);
   b.setLinvel({ x: 0, y: 0, z: 0 }, false); b.setAngvel({ x: 0, y: 0, z: 0 }, false); b.sleep(); f.phys.a = snap(b); f.phys.b = snap(b);
 }
-export function hold(f) { if (!f.phys.held) { f.phys.held = true; f.phys.lost = 0; f.phys.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); } }
-export function release(f, vel, spin, at) {      // let go with whatever motion the hand had
-  if (!f.phys.held) return; const b = f.phys.body; reshape(f); b.setTranslation(f.group.position, true); b.setRotation(f.group.quaternion, true); f.phys.held = false; f.phys.a = snap(b); f.phys.b = snap(b);
-  b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.recomputeMassPropertiesFromColliders(); const c = b.worldCom(), v = vel ? vel.clone() : new THREE.Vector3(), w = spin ? spin.clone().clampLength(0, 25) : new THREE.Vector3();
-  if (at) v.add(p.crossVectors(w, a.set(c.x - at.x, c.y - at.y, c.z - at.z))); v.clampLength(0, 6); b.setLinvel(v, true); b.setAngvel(w, true); b.wakeUp();
+// A held figure is still a solid thing: it is pulled toward the hand, so the desk, walls and other figures stop it.
+export function hold(f) { const x = f.phys; if (x.held) return; x.held = true; x.lost = 0; x.goal = { p: f.group.position.clone(), q: f.group.quaternion.clone() }; x.body.setGravityScale(0, true); x.body.wakeUp(); x.body.setAdditionalSolverIterations(6); }
+export function steer(f, p2, q2) { const g = f.phys.goal; if (g) { g.p.copy(p2); if (q2) g.q.copy(q2); } }
+function drive(x) {
+  const b = x.body, t = b.translation(), r = b.rotation(), c = b.worldCom(), k = .35 / STEP; b.wakeUp();
+  q.copy(x.goal.q).multiply(q0.set(-r.x, -r.y, -r.z, r.w)); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const an = 2 * Math.acos(Math.min(1, q.w)), sn = Math.sqrt(Math.max(1e-12, 1 - q.w * q.w));
+  w0.set(q.x, q.y, q.z).multiplyScalar(an / sn * k).clampLength(0, 22); a.set(x.goal.p.x - t.x, x.goal.p.y - t.y, x.goal.p.z - t.z).multiplyScalar(k).clampLength(0, 5.5).add(s.crossVectors(w0, p.set(c.x - t.x, c.y - t.y, c.z - t.z))); b.setLinvel(a, true); b.setAngvel(w0, true);
 }
+export function release(f, vel, spin) {      // let go with the motion it already has
+  const x = f.phys, b = x.body; if (!x.held) return; x.held = false; x.goal = null; b.setGravityScale(1, true); b.setAdditionalSolverIterations(0);
+  if (!vel) { b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); } else { b.setLinvel(a.copy(vel).clampLength(0, 6), true); b.setAngvel(spin ? w0.copy(spin).clampLength(0, 25) : { x: 0, y: 0, z: 0 }, true); } b.wakeUp();
+}
+export function shove(f, dir, speed) { const x = f.phys, b = x.body; if (x.held) return; const c = b.worldCom(), m = b.mass(), h = f.height * f.scale; b.applyImpulseAtPoint({ x: dir.x * m * speed, y: dir.y * m * speed, z: dir.z * m * speed }, { x: c.x, y: c.y + h * .22, z: c.z }, true); }
+export function addCat(cat) {
+  const b = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -5, 0)); cat.body = b;
+  world.createCollider(RAPIER.ColliderDesc.capsule(.115, .056).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)).setTranslation(0, .205, 0).setFriction(.4), b); world.createCollider(RAPIER.ColliderDesc.ball(.05).setTranslation(0, .30, .185), b); world.createCollider(RAPIER.ColliderDesc.cuboid(.045, .06, .14).setTranslation(0, .07, 0).setFriction(.4), b);
+}
+export function moveCat(cat) { cat.body.setNextKinematicTranslation(cat.group.position); cat.body.setNextKinematicRotation(q.setFromAxisAngle(p.set(0, 1, 0), cat.yaw)); }
+export const things = () => bodies.map(x => ({ fig: x.fig, held: x.held, p: x.o.position, r: x.fig ? x.fig.width * x.fig.scale / 2 : .08, h: x.fig ? x.fig.height * x.fig.scale : .1 }));
 export function resetLoose() { for (const x of bodies) if (x.home) { x.o.position.copy(x.home.p); x.o.quaternion.copy(x.home.q); x.body.setTranslation(x.home.p, false); x.body.setRotation(x.home.q, false); x.body.setLinvel({ x: 0, y: 0, z: 0 }, false); x.body.setAngvel({ x: 0, y: 0, z: 0 }, false); x.body.sleep(); x.a = snap(x.body); x.b = snap(x.body); x.lost = 0; } }
 
 // Runs whole 1/120 s steps and draws between them. Returns true if anything moved.
 export function stepPhysics(dt, onLost, onRest) {
   let moved = false; acc = Math.min(acc + dt, .05); const n = Math.floor(acc / STEP);
-  for (const x of bodies) if (x.held) { moved = true; if (n) { x.from = x.body.translation(); x.fromQ = new THREE.Quaternion().copy(x.body.rotation()); } }
-  for (let i = 0; i < n; i++) {
-    for (const x of bodies) if (x.held) { const k = (i + 1) / n; p.set(x.from.x, x.from.y, x.from.z).lerp(x.o.position, k); q.copy(x.fromQ).slerp(x.o.quaternion, k); x.body.setNextKinematicTranslation(p); x.body.setNextKinematicRotation(q); }
-      else if (i === n - 1) { x.a = x.b; }
-    if (i === n - 1) for (const x of bodies) if (!x.held) x.a = snap(x.body);
-    world.step(); acc -= STEP;
-  }
+  for (let i = 0; i < n; i++) { if (i === n - 1) for (const x of bodies) x.a = snap(x.body); for (const x of bodies) if (x.held) drive(x); world.step(); acc -= STEP; }
   const k = acc / STEP;
   for (const x of bodies) {
-    if (x.held) continue; const asleep = x.body.isSleeping(); if (n) x.b = snap(x.body);
+    const asleep = x.body.isSleeping(); if (n) x.b = snap(x.body);
     if (!asleep || x.wake) { moved = true; x.o.position.lerpVectors(x.a.p, x.b.p, asleep ? 1 : k); x.o.quaternion.slerpQuaternions(x.a.q, x.b.q, asleep ? 1 : k); }
     if (x.wake && asleep && x.fig) onRest(x.fig); x.wake = !asleep;
-    if (x.b.p.y < .45) { x.lost += dt; if (x.lost > 7 || x.b.p.y < -.5) { x.lost = 0; if (x.fig) onLost(x.fig); else { x.body.setTranslation(x.home.p, false); x.body.setRotation(x.home.q, false); x.body.setLinvel({ x: 0, y: 0, z: 0 }, false); x.body.setAngvel({ x: 0, y: 0, z: 0 }, false); x.body.sleep(); x.a = snap(x.body); x.b = snap(x.body); x.wake = true; } } } else x.lost = 0;
+    if (x.b.p.y < .45 && !x.held) { x.lost += dt; if (x.lost > 20 || x.b.p.y < -.5) { x.lost = 0; if (x.fig) onLost(x.fig); else { x.body.setTranslation(x.home.p, false); x.body.setRotation(x.home.q, false); x.body.setLinvel({ x: 0, y: 0, z: 0 }, false); x.body.setAngvel({ x: 0, y: 0, z: 0 }, false); x.body.sleep(); x.a = snap(x.body); x.b = snap(x.body); x.wake = true; } } } else x.lost = 0;
   }
   return moved;
 }

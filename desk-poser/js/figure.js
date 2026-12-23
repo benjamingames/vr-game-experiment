@@ -2,30 +2,31 @@
 import * as THREE from 'three';
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qi = new THREE.Quaternion();
+const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 const RAD = Math.PI / 180, clamp = THREE.MathUtils.clamp;
 const LABEL = { waist: 'Waist', neck: 'Head', jaw: 'Jaw', mask: 'Mask', shoulder: 'Upper arm', elbow: 'Forearm', wrist: 'Hand', hip: 'Thigh', knee: 'Shin', ankle: 'Foot' };
 const HINGE_ONLY = new Set(['jaw', 'mask']);
 
 export async function loadFigures(url, onProgress) {
-  const defs = await (await fetch(url + 'figures.json')).json();
+  const [defs, solid] = await Promise.all([fetch(url + 'figures.json').then(r => r.json()), fetch(url + 'solid.bin').then(r => { if (!r.ok) throw new Error('Could not load the figures'); return r.arrayBuffer(); })]);
   let done = 0;
   return Promise.all(defs.map(async d => {
     const r = await fetch(url + d.id + '.bin');
     if (!r.ok) throw new Error('Could not load ' + d.title);
-    const f = new Figure(d, await r.arrayBuffer());
+    const f = new Figure(d, await r.arrayBuffer(), solid);
     onProgress(++done / defs.length);
     return f;
   }));
 }
 
 export class Figure {
-  constructor(def, buf) {
+  constructor(def, buf, solid) {
     this.def = def; this.id = def.id; this.title = def.title;
     this.group = new THREE.Group();          // where the figure stands
     this.scale = 1; this.free = false; this.pieces = [];
     const { verts, lo, hi, q } = def, cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2;
     const dv = new DataView(buf), STRIDE = 10;
-    const pal = def.palette.map(c => new THREE.Color(c));
+    const pal = def.palette.map(c => new THREE.Color(c)), ball = def.palette.indexOf('#5898DD');
     // file is mm, Z up, front toward -Y; the scene is metres, Y up, front toward +Z
     const P = p => new THREE.Vector3((p[0] - cx) / 1000, (p[2] - lo[2]) / 1000, -(p[1] - cy) / 1000);
     const idx = new Uint32Array(buf, Math.ceil(verts * STRIDE / 4) * 4);
@@ -54,7 +55,8 @@ export class Figure {
       g.computeBoundingSphere(); g.computeBoundingBox();
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0, emissive: 0x2b9cc4, emissiveIntensity: 0 });
       const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true;
-      const kind = d.joint ? d.joint.split('_')[0] : 'hips', step = Math.max(1, Math.floor(src.length / 220)), pts = [];
+      const kind = d.joint ? d.joint.split('_')[0] : 'hips', step = Math.max(1, Math.floor(src.length / 220)), pts = [], skin = [], cols = src.map(x => dv.getUint8(x * STRIDE + 6)), solidN = cols.filter(c => c !== ball).length, every = Math.max(1, solidN / 260);
+      for (let n = 0, k = 0, next = 0; n < src.length; n++) if (cols[n] !== ball) { if (k >= next) { skin.push(new THREE.Vector3(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2])); next += every; } k++; }      // surface points, without the joint balls
       for (let n = 0; n < src.length; n += step) pts.push(new THREE.Vector3(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2]));
       // outermost points in 160 directions: a snug, light hull for the physics, touching exactly where the piece does
       const hull = [], seen = new Set();
@@ -64,13 +66,46 @@ export class Figure {
       for (let k = 0; k < index.length; k += 3) { v1.fromArray(pos, index[k] * 3); v2.fromArray(pos, index[k + 1] * 3); v3.fromArray(pos, index[k + 2] * 3); const t = v1.dot(v4.crossVectors(v2, v3)) / 6; vol += t; com.addScaledVector(v1.add(v2).add(v3), t / 4); }
       com.divideScalar(vol || 1);
       const a = d.axis && new THREE.Vector3(d.axis[0], d.axis[2], -d.axis[1]).normalize();
-      const piece = { i, fig: this, node: mesh, kind, at, pts, hull, vol, com, parent: d.parent, joint: d.joint, label: d.joint ? LABEL[kind] : 'Hips', hinge: d.type === 'revolute', axis: a, min: (d.min || 0) * RAD, max: (d.max || 0) * RAD, angle: 0, rot: new THREE.Quaternion() };
+      const piece = { i, fig: this, node: mesh, kind, at, pts, hull, vol, com, skin, sdf: d.sdf && { g: new Int8Array(solid, d.sdf.o, d.sdf.d[0] * d.sdf.d[1] * d.sdf.d[2]), d: d.sdf.d, c: d.sdf.c, m: [d.sdf.m[0] - cx - at.x * 1000, d.sdf.m[1] - cy + at.z * 1000, d.sdf.m[2] - lo[2] - at.y * 1000] }, parent: d.parent, joint: d.joint, label: d.joint ? LABEL[kind] : 'Hips', hinge: d.type === 'revolute', axis: a, min: (d.min || 0) * RAD, max: (d.max || 0) * RAD, angle: 0, rot: new THREE.Quaternion() };
       // a grab right on the pivot has no leverage, so move the held point a little way out along the limb
       piece.lever = l => { if (!a) return l; const off = l.clone().addScaledVector(a, -l.dot(a)); if (off.length() > .012) return l; const out = g.boundingSphere.center.clone(); out.addScaledVector(a, -out.dot(a)); return out.length() > .002 ? l.add(out.setLength(.022)) : l; };
       mesh.userData.piece = piece; this.pieces.push(piece);
       if (d.parent < 0) this.group.add(mesh);
       else { const p = this.pieces[d.parent]; mesh.position.copy(at).sub(p.at); p.node.add(mesh); }
     });
+    this.prepare();
+  }
+  // ---- solid parts: a joint stops where one piece would push into another
+  // how far (mm) piece a's surface is inside piece b, both in the figure's own frame
+  depth(a, b, limit) {
+    const S = b.sdf, bs = b.node.geometry.boundingSphere, as = a.node.geometry.boundingSphere; M1.copy(b.fm).invert().multiply(a.fm);
+    if (!S || v1.copy(as.center).applyMatrix4(M1).distanceTo(bs.center) > as.radius + bs.radius) return 0;
+    const near = a.parent === b.i ? a.at : b.parent === a.i ? b.at : null, [X, Y, Z] = S.d; let worst = 0;
+    for (const p of a.skin) {
+      v1.copy(p).applyMatrix4(M1); if (near && v1.distanceTo(v2.copy(near).sub(b.at)) < .0105) continue;      // the joint itself is meant to touch
+      const x = (v1.x * 1000 - S.m[0]) / S.c, y = (-v1.z * 1000 - S.m[1]) / S.c, z = (v1.y * 1000 - S.m[2]) / S.c, i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); if (i < 0 || j < 0 || k < 0 || i >= X - 1 || j >= Y - 1 || k >= Z - 1) continue;
+      const o = (i * Y + j) * Z + k, u = x - i, v = y - j, w = z - k, g = S.g, L = (a, b, t) => a + (b - a) * t;
+      const d = L(L(L(g[o], g[o + 1], w), L(g[o + Z], g[o + Z + 1], w), v), L(L(g[o + Y * Z], g[o + Y * Z + 1], w), L(g[o + Y * Z + Z], g[o + Y * Z + Z + 1], w), v), u) / 10;
+      if (-d > worst) { worst = -d; if (worst > limit) break; }
+    }
+    return worst;
+  }
+  frames(from) { for (const p of this.pieces) if (!from || p === from || p.up.has(from.i)) { M2.compose(p.node.position, p.rot, ONE); if (p.parent < 0) p.fm.identity(); else p.fm.multiplyMatrices(this.pieces[p.parent].fm, M2); } }
+  prepare() {      // what already touches in the standing pose is allowed; anything deeper is not
+    for (const p of this.pieces) { p.fm = new THREE.Matrix4(); p.up = new Set(); for (let k = p.parent; k >= 0; k = this.pieces[k].parent) p.up.add(k); }
+    this.frames(); this.allow = {}; for (const a of this.pieces) for (const b of this.pieces) if (a !== b) this.allow[a.i * 100 + b.i] = this.depth(a, b, 99) + (a.parent === b.i || b.parent === a.i ? 2.2 : 1);
+  }
+  overlap(k) {     // worst extra overlap between what joint k carries and everything else
+    let w = 0; for (const a of this.pieces) { if (a !== k && !a.up.has(k.i)) continue; for (const b of this.pieces) { if (b === k || b.up.has(k.i)) continue; const kin = a.parent === b.i; if (kin && this.isHinge(a)) continue; const A = this.allow[a.i * 100 + b.i], B = this.allow[b.i * 100 + a.i]; w = Math.max(w, this.depth(a, b, A + 6) - A, this.depth(b, a, B + 6) - B); } } return w;
+  }
+  worst() { this.frames(); let w = 0; for (const p of this.pieces) if (p.joint) w = Math.max(w, this.overlap(p)); return w; }
+  // go from the old pose toward the new one, joint by joint, stopping at contact
+  stopAtContact(joints, old) {
+    const want = joints.map(k => ({ a: k.angle, q: k.rot.clone() })), set = (k, i, t) => { if (this.isHinge(k)) { k.angle = old[i].a + (want[i].a - old[i].a) * t; k.rot.setFromAxisAngle(k.axis, k.angle); } else k.rot.copy(old[i].q).slerp(want[i].q, t); this.frames(k); };
+    joints.forEach((k, i) => set(k, i, 0)); this.frames();
+    for (let i = joints.length - 1; i >= 0; i--) { const k = joints[i], start = Math.max(.02, this.overlap(k) + .02), turn = this.isHinge(k) ? Math.abs(want[i].a - old[i].a) : old[i].q.angleTo(want[i].q); if (turn < 1e-5) continue;
+      const n = Math.max(1, Math.ceil(turn / .14)); let ok = 0; for (let s = 1; s <= n; s++) { set(k, i, s / n); if (this.overlap(k) > start) { let lo = (s - 1) / n, hi = s / n; for (let b = 0; b < 4; b++) { const m = (lo + hi) / 2; set(k, i, m); if (this.overlap(k) > start) hi = m; else lo = m; } ok = lo; break; } ok = s / n; } set(k, i, ok); }
+    joints.forEach(k => this.apply(k));
   }
   setScale(s) { this.scale = s; this.group.scale.setScalar(s); }
   isHinge(p) { return p.hinge && (!this.free || HINGE_ONLY.has(p.kind)); }
@@ -95,7 +130,7 @@ export class Figure {
   }
   // Turn the joints so that `local` (a point on piece p) goes to `target` in the world. `dq` is how far the hand turned.
   pull(p, local, target, dq) {
-    const c = this.chain(p);
+    const c = this.chain(p), old = c.map(k => ({ a: k.angle, q: k.rot.clone() }));
     this.group.updateWorldMatrix(true, true);
     for (let n = 0; n < 10; n++) for (const k of c) {
       const par = k.node.parent; par.getWorldQuaternion(q1).invert();
@@ -114,6 +149,7 @@ export class Figure {
       }
       this.apply(k); k.node.updateWorldMatrix(false, true);
     }
+    this.stopAtContact(c, old); this.group.updateWorldMatrix(true, true);
   }
   // nearest piece to a point in the world, for hands and controllers
   nearest(w, reach) {

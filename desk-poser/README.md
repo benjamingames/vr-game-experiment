@@ -11,8 +11,9 @@ Five jointed action figures on a desk in an ordinary room. Pose every joint with
 - `js/figure.js`: loads a figure, keeps its joint limits, and turns the joints toward a pulled point.
 - `js/room.js`: the room and desk buttons, all generated in code.
 - `js/physics.js`: rigid bodies (Rapier). One hull per piece, real weight and balance; joints grip and hold the pose.
+- `js/cat.js`: Lucy the tuxedo cat (original model): coat and fur shader, leg IK, and what she does. `KNOCK_CHANCE` is her chance of swatting the figures on each desk visit.
 - `js/main.js`: mouse, controllers, hands, saving (this browser only).
-- `figures/`: packed meshes (10 bytes a vertex, then 32-bit indices) and `figures.json` with the joints, exported from the printable designs.
+- `figures/`: packed meshes (10 bytes a vertex, then 32-bit indices) and `figures.json` with the joints, exported from the printable designs. `solid.bin` holds a distance grid per piece, so joints stop where parts would push into each other. `lucy.*` is the cat's skinned mesh.
 - Add `?test` to the address to get `window.__desk` for debugging.
 
 ## Credits
