@@ -73,7 +73,7 @@ export function buildRoom(scene) {
   const sun = new THREE.DirectionalLight(0xfff0d8, 3.1); sun.position.set(-3.4, 3.3, 1.7); sun.target.position.set(0, DESK.y, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -1.7, right: 1.7, top: 1.5, bottom: -1.5, near: .5, far: 8 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .004; sun.shadow.radius = 4;
   const hemi = new THREE.HemisphereLight(0xeaf3ff, 0xb79a78, .55); scene.add(sun, sun.target, hemi);
   // only the desk area needs sun shadows, so big walls never block the light
-  return { top, sun };
+  return { top, sun, size: { W, D, back }, fixed: [lamp], loose: [{ o: mug, mass: .34 }, { o: book, mass: .22 }, { o: pen, mass: .008, rod: [.082, .0042] }] };
 }
 
 // Push buttons set into the front edge of the desk

@@ -56,8 +56,15 @@ export class Figure {
       const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true;
       const kind = d.joint ? d.joint.split('_')[0] : 'hips', step = Math.max(1, Math.floor(src.length / 220)), pts = [];
       for (let n = 0; n < src.length; n += step) pts.push(new THREE.Vector3(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2]));
+      // outermost points in 160 directions: a snug, light hull for the physics, touching exactly where the piece does
+      const hull = [], seen = new Set();
+      for (let k = 0; k < 160; k++) { const y = 1 - 2 * (k + .5) / 160, r = Math.sqrt(1 - y * y), t = k * 2.399963, dx = Math.cos(t) * r, dz = Math.sin(t) * r; let bi = 0, bv = -Infinity; for (let n = 0; n < src.length; n++) { const v = pos[n * 3] * dx + pos[n * 3 + 1] * y + pos[n * 3 + 2] * dz; if (v > bv) { bv = v; bi = n; } } if (!seen.has(bi)) { seen.add(bi); hull.push(new THREE.Vector3(pos[bi * 3], pos[bi * 3 + 1], pos[bi * 3 + 2])); } }
+      // true volume and balance point of the piece, summed over its triangles
+      let vol = 0; const com = new THREE.Vector3();
+      for (let k = 0; k < index.length; k += 3) { v1.fromArray(pos, index[k] * 3); v2.fromArray(pos, index[k + 1] * 3); v3.fromArray(pos, index[k + 2] * 3); const t = v1.dot(v4.crossVectors(v2, v3)) / 6; vol += t; com.addScaledVector(v1.add(v2).add(v3), t / 4); }
+      com.divideScalar(vol || 1);
       const a = d.axis && new THREE.Vector3(d.axis[0], d.axis[2], -d.axis[1]).normalize();
-      const piece = { i, fig: this, node: mesh, kind, at, pts, parent: d.parent, joint: d.joint, label: d.joint ? LABEL[kind] : 'Hips', hinge: d.type === 'revolute', axis: a, min: (d.min || 0) * RAD, max: (d.max || 0) * RAD, angle: 0, rot: new THREE.Quaternion() };
+      const piece = { i, fig: this, node: mesh, kind, at, pts, hull, vol, com, parent: d.parent, joint: d.joint, label: d.joint ? LABEL[kind] : 'Hips', hinge: d.type === 'revolute', axis: a, min: (d.min || 0) * RAD, max: (d.max || 0) * RAD, angle: 0, rot: new THREE.Quaternion() };
       // a grab right on the pivot has no leverage, so move the held point a little way out along the limb
       piece.lever = l => { if (!a) return l; const off = l.clone().addScaledVector(a, -l.dot(a)); if (off.length() > .012) return l; const out = g.boundingSphere.center.clone(); out.addScaledVector(a, -out.dot(a)); return out.length() > .002 ? l.add(out.setLength(.022)) : l; };
       mesh.userData.piece = piece; this.pieces.push(piece);
@@ -122,7 +129,7 @@ export class Figure {
   }
   lowest() {
     let y = Infinity; this.group.updateWorldMatrix(true, true);
-    for (const p of this.pieces) for (const q of p.pts) y = Math.min(y, v1.copy(q).applyMatrix4(p.node.matrixWorld).y);
+    for (const p of this.pieces) for (const q of p.hull) y = Math.min(y, v1.copy(q).applyMatrix4(p.node.matrixWorld).y);
     return y;
   }
   save() { return { f: this.free, p: this.pieces.map(p => p.joint ? (this.isHinge(p) ? +p.angle.toFixed(4) : p.rot.toArray().map(x => +x.toFixed(4))) : 0) }; }
