@@ -22,3 +22,7 @@ Four figures are edited from CC BY 4.0 models (cut into jointed parts, recolored
 "RynFox FNAF 1 Freddy Vlast" and "Shrek" by HarrisonHag1, "Nightmare Fredbear (FNaF HW)" by Captian Allen, and
 "Fnaf Ar - Springtrap" by 2021nostanislaw, all on Sketchfab. The license covers the meshes, not the characters.
 Unofficial fan project. three.js is MIT licensed; Rapier is Apache 2.0 (`lib/rapier-LICENSE.txt`).
+
+## Updates
+
+The deploy workflow writes its run number into `BUILD` in `index.html`. Every script and data file is requested with that number, and an open page reloads itself when the site has a newer one (never during a VR session). Leave `BUILD = 0` in the repo.

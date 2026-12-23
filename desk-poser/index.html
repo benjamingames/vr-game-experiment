@@ -35,12 +35,30 @@ button[aria-pressed=true]{background:#cfe5ec}
 <a href="https://sketchfab.com/3d-models/shrek-ee9fbba7e7a841dbb817cc6cec678355">Shrek</a> by HarrisonHag1<br>
 <a href="https://sketchfab.com/3d-models/nightmare-fredbear-fnaf-hw-c71e8e88aa8f4791a72727dd4354b3d9">Nightmare Fredbear (FNaF HW)</a> by Captian Allen<br>
 <a href="https://sketchfab.com/3d-models/fnaf-ar-springtrap-9c73175bcec74b319db5e6ccaf433bfe">Fnaf Ar - Springtrap</a> by 2021nostanislaw</p>
-<p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 license</a>. Unofficial fan project, not connected to the characters' owners. Made with three.js (MIT) and Rapier (Apache 2.0).</p></details>
+<p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 license</a>. Unofficial fan project, not connected to the characters' owners. Made with three.js (MIT) and Rapier (Apache 2.0).</p><p id="build"></p></details>
 <div class="panel" id="bar">
 <button id="vr" disabled>Checking for VR</button><button id="reset">Reset figure</button><button id="resetAll">Reset all</button><button id="lucy" aria-pressed="false">Watch Lucy</button><button id="size">Size: 1.5x</button><button id="free" aria-pressed="false">Joints: real limits</button></div>
 <div id="what" hidden></div>
 <div class="panel" id="load">Setting up the desk<div><i></i></div></div>
-<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="./js/main.js"></script>
+<script>
+// The deploy workflow writes the build number here. Every file is asked for with it, so a browser can never mix
+// saved old files with new ones, and an old page (headset browsers keep tabs open for days) replaces itself.
+const BUILD = 0;
+{
+  const imports = { three: './lib/three.module.js', 'three/addons/': './lib/addons/' };
+  for (const n of ['figure', 'physics', 'cat', 'room']) imports['./js/' + n + '.js'] = './js/' + n + '.js?v=' + BUILD;
+  const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports }); document.head.append(map);
+  const main = document.createElement('script'); main.type = 'module'; main.src = './js/main.js?v=' + BUILD; document.head.append(main);
+  document.getElementById('build').textContent = 'Version ' + BUILD;
+}
+window.checkForUpdate = async () => {
+  try {
+    const t = await (await fetch('./index.html?now=' + Date.now(), { cache: 'no-store' })).text(), n = +(t.match(/BUILD = (\d+)/) || [])[1];
+    if (n > BUILD && new URLSearchParams(location.search).get('v') !== String(n) && !document.body.dataset.vr) location.replace('./?v=' + n);
+  } catch { /* offline: play what we have */ }
+};
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+</script>
 </body>
 </html>

@@ -7,11 +7,12 @@ const RAD = Math.PI / 180, clamp = THREE.MathUtils.clamp;
 const LABEL = { waist: 'Waist', neck: 'Head', jaw: 'Jaw', mask: 'Mask', shoulder: 'Upper arm', elbow: 'Forearm', wrist: 'Hand', hip: 'Thigh', knee: 'Shin', ankle: 'Foot' };
 const HINGE_ONLY = new Set(['jaw', 'mask']);
 
+const VER = new URL(import.meta.url).search;   // same build number as this file
 export async function loadFigures(url, onProgress) {
-  const [defs, solid] = await Promise.all([fetch(url + 'figures.json').then(r => r.json()), fetch(url + 'solid.bin').then(r => { if (!r.ok) throw new Error('Could not load the figures'); return r.arrayBuffer(); })]);
+  const [defs, solid] = await Promise.all([fetch(url + 'figures.json' + VER).then(r => r.json()), fetch(url + 'solid.bin' + VER).then(r => { if (!r.ok) throw new Error('Could not load the figures'); return r.arrayBuffer(); })]);
   let done = 0;
   return Promise.all(defs.map(async d => {
-    const r = await fetch(url + d.id + '.bin');
+    const r = await fetch(url + d.id + '.bin' + VER);
     if (!r.ok) throw new Error('Could not load ' + d.title);
     const f = new Figure(d, await r.arrayBuffer(), solid);
     onProgress(++done / defs.length);

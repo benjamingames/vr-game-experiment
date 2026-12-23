@@ -37,8 +37,9 @@ function coatMaterial(layer, layers) {
   m.customProgramCacheKey = () => 'lucy' + layer + '/' + layers; return m;
 }
 
+const VER = new URL(import.meta.url).search;
 export async function loadCat(url) {
-  const [d, buf] = await Promise.all([fetch(url + 'lucy.json').then(r => r.json()), fetch(url + 'lucy.bin').then(r => { if (!r.ok) throw new Error('Could not load Lucy'); return r.arrayBuffer(); })]);
+  const [d, buf] = await Promise.all([fetch(url + 'lucy.json' + VER).then(r => r.json()), fetch(url + 'lucy.bin' + VER).then(r => { if (!r.ok) throw new Error('Could not load Lucy'); return r.arrayBuffer(); })]);
   return new Cat(d, buf);
 }
 
@@ -101,7 +102,14 @@ export class Cat {
   }
 
   // ---- what she does. Each action is a generator that runs until it is finished.
-  start(world) { this.w = world; const [x, z] = NODES[2]; this.group.position.set(x, 0, z); this.node = 2; this.yaw = 2; this.mind = this.live(); }
+  start(world) { this.w = world; this.greet(); }
+  // begin beside the desk and hop up first, so whoever just arrived sees her straight away
+  greet() {
+    if (this.y > .01 || this.air) return;    // already up on the desk
+    const [x, z] = NODES[0]; this.group.position.set(x, 0, z); this.node = 0; this.prev = -1; this.yaw = 1.2;
+    this.sit = this.crouch = this.pitch = this.gait = 0; this.look = null; this.content = false; this.mind = this.arrive();
+  }
+  * arrive() { this.doing = 'walking'; yield* this.wait(1.2); yield* this.visit(undefined, -1); yield* this.live(); }
   update(dt) { this.t += dt; if (this.mind) { this.dt = dt; this.mind.next(); } this.solve(dt); }
   * wait(s) { while (s > 0) { s -= this.dt; this.gait = Math.max(0, this.gait - this.dt * 5); yield; } }
   * to(key, v, s) { const a = this[key]; for (let t = 0; t < s; t += this.dt) { this[key] = mix(a, v, ease(Math.min(1, t / s))); yield; } this[key] = v; }
@@ -128,8 +136,8 @@ export class Cat {
       yield* this.visit();
     }
   }
-  * visit(force) {
-    const side = Math.random() < .5 ? -1 : 1, D = this.w.desk, sx = side * (D.w / 2 - .2), z = .2; this.doing = 'visiting the desk'; yield* this.route(side < 0 ? 0 : 4);
+  * visit(force, from) {
+    const side = from || (Math.random() < .5 ? -1 : 1), D = this.w.desk, sx = side * (D.w / 2 - .2), z = .2; this.doing = 'visiting the desk'; yield* this.route(side < 0 ? 0 : 4);
     if (!this.w.clear(sx, z)) { yield* this.face2(Math.atan2(sx - this.group.position.x, z - this.group.position.z)); yield* this.to('sit', 1, .8); this.look = V(sx, D.y + .1, 0); yield* this.wait(4); this.look = null; yield* this.to('sit', 0, .6); return; }
     yield* this.leap(sx, D.y, z);
     const naughty = force !== undefined ? force : Math.random() < KNOCK_CHANCE; this.log.push(naughty); let out = side;

@@ -75,6 +75,8 @@ jobs:
           cp -r fnaf-morphs/index.html fnaf-morphs/js fnaf-morphs/lib fnaf-morphs/models _site/fnaf-morphs/
           cp -r sphere-tag/index.html sphere-tag/js sphere-tag/lib sphere-tag/models sphere-tag/LICENSE-GorillaLocomotion.txt _site/sphere-tag/
           cp -r desk-poser/index.html desk-poser/js desk-poser/lib desk-poser/figures _site/desk-poser/
+          sed -i 's/const BUILD = 0;/const BUILD = ${{ github.run_number }};/' _site/desk-poser/index.html
+          grep -q 'const BUILD = ${{ github.run_number }};' _site/desk-poser/index.html
           # Unity WebGL build, prebuilt locally (CI has no Unity license); just copy it.
           mkdir -p _site/orb-blaster
           cp -r orb-blaster/. _site/orb-blaster/
