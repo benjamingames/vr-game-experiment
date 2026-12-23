@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Desk Poser</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--ink:#24303a;--dim:#5d6b76;--paper:#fbf8f2;--accent:#1f6f8b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfd6d8;color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+.panel{position:fixed;background:var(--paper);border-radius:12px;box-shadow:0 4px 18px rgba(20,30,40,.18)}
+#top{left:16px;top:16px;padding:14px 18px;max-width:340px}
+h1{margin:0 0 4px;font-size:22px}
+#top p{margin:0;font-size:14px;line-height:1.45;color:var(--dim)}
+#bar{left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;padding:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}
+button{font:600 15px inherit;font-family:inherit;padding:11px 16px;border:0;border-radius:8px;background:#e7ecec;color:var(--ink);cursor:pointer}
+button:hover{background:#d9e1e2}button:focus-visible{outline:3px solid var(--accent)}
+button[aria-pressed=true]{background:#cfe5ec}
+#vr{background:var(--accent);color:#fff}#vr:disabled{background:#c9d0d3;color:#5d6b76;cursor:default}
+#what{position:fixed;pointer-events:none;background:rgba(36,48,58,.88);color:#fff;font-size:13px;padding:4px 9px;border-radius:6px;transform:translate(14px,14px)}
+#load{inset:0;margin:auto;width:260px;height:90px;padding:20px;text-align:center}
+#load div{height:6px;background:#dfe5e6;border-radius:3px;margin-top:14px;overflow:hidden}#load i{display:block;height:100%;width:0;background:var(--accent)}
+#credits{right:16px;top:16px;padding:8px 14px;font-size:13px;max-width:330px}#credits p{color:var(--dim);line-height:1.45;margin:8px 0}#credits a{color:var(--accent)}
+[hidden]{display:none!important}
+@media(max-width:700px){#top p{font-size:13px}#credits{top:auto;bottom:130px;right:12px}button{padding:10px 12px;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="panel" id="top"><h1>Desk Poser</h1><p id="hint">Drag any arm, leg or head to pose it. Drag the hips to slide a figure. Drag empty space to look around, and scroll to zoom.</p></div>
+<details class="panel" id="credits"><summary>Credits</summary>
+<p>Four figures are edited from CC BY 4.0 models (cut into jointed parts, recolored and simplified):</p>
+<p><a href="https://sketchfab.com/3d-models/rynfox-fnaf-1-freddy-vlast-b23583f26e094764ad312e06fdad74c4">RynFox FNAF 1 Freddy Vlast</a> by HarrisonHag1<br>
+<a href="https://sketchfab.com/3d-models/shrek-ee9fbba7e7a841dbb817cc6cec678355">Shrek</a> by HarrisonHag1<br>
+<a href="https://sketchfab.com/3d-models/nightmare-fredbear-fnaf-hw-c71e8e88aa8f4791a72727dd4354b3d9">Nightmare Fredbear (FNaF HW)</a> by Captian Allen<br>
+<a href="https://sketchfab.com/3d-models/fnaf-ar-springtrap-9c73175bcec74b319db5e6ccaf433bfe">Fnaf Ar - Springtrap</a> by 2021nostanislaw</p>
+<p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 license</a>. Unofficial fan project, not connected to the characters' owners. Made with three.js (MIT).</p></details>
+<div class="panel" id="bar">
+<button id="vr" disabled>Checking for VR</button><button id="reset">Reset figure</button><button id="resetAll">Reset all</button><button id="size">Size: 1.5x</button><button id="free" aria-pressed="false">Joints: real limits</button></div>
+<div id="what" hidden></div>
+<div class="panel" id="load">Setting up the desk<div><i></i></div></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
