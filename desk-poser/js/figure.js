@@ -25,7 +25,7 @@ export class Figure {
   constructor(def, buf, solid) {
     this.def = def; this.id = def.id; this.title = def.title;
     this.group = new THREE.Group();          // where the figure stands
-    this.scale = 1; this.free = false; this.pieces = [];
+    this.scale = 1; this.fit = 1; this.free = false; this.pieces = [];
     const { verts, lo, hi, q } = def, cx = (lo[0] + hi[0]) / 2, cy = (lo[1] + hi[1]) / 2;
     const dv = new DataView(buf), STRIDE = 10;
     const pal = def.palette.map(c => new THREE.Color(c)), ball = def.palette.indexOf('#5898DD');
@@ -111,7 +111,7 @@ export class Figure {
       const n = Math.max(1, Math.ceil(turn / .14)); let ok = 0; for (let s = 1; s <= n; s++) { set(k, i, s / n); if (this.overlap(k) > start) { let lo = (s - 1) / n, hi = s / n; for (let b = 0; b < 4; b++) { const m = (lo + hi) / 2; set(k, i, m); if (this.overlap(k) > start) hi = m; else lo = m; } ok = lo; break; } ok = s / n; } set(k, i, ok); }
     joints.forEach(k => this.apply(k));
   }
-  setScale(s) { this.scale = s; this.group.scale.setScalar(s); }
+  setScale(s) { this.scale = s * this.fit; this.group.scale.setScalar(this.scale); }      // fit: evens out the heights, in the game only
   isSwivel(p) { return !!p.swivel && !this.free; }
   setSwivel(p, f, s) { const w = p.swivel; w.f = f; w.s = Math.atan2(Math.sin(s), Math.cos(s)); p.rot.setFromAxisAngle(X, w.s).multiply(qi.setFromAxisAngle(Y, w.side * f)); }
   isHinge(p) { return p.hinge && (!this.free || HINGE_ONLY.has(p.kind)); }

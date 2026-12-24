@@ -5,7 +5,7 @@ import { startPhysics, addFigure, rebuild, reshape, place as settle, hold, relea
 import { loadCat } from './cat.js';
 import { buildRoom, buildButtons, DESK } from './room.js';
 
-const $ = id => document.getElementById(id), KEY = 'desk-poser-v1', HOME = 1.5;
+const $ = id => document.getElementById(id), KEY = 'desk-poser-v1', HOME = 1.5, MATCH = 'bear';      // every figure stands as tall as this one
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -22,7 +22,7 @@ const touch = f => { last = f; dirty = true; saveAt = performance.now() + 600; }
 
 // ---- where things stand
 function layout(f, i, n) {
-  const gap = .03, ws = figs.map(g => g.width * size), total = ws.reduce((a, b) => a + b, 0) + gap * (n - 1);
+  const gap = .02, ws = figs.map(g => g.width * g.fit * size), total = ws.reduce((a, b) => a + b, 0) + gap * (n - 1);
   let x = -total / 2; for (let k = 0; k < i; k++) x += ws[k] + gap;
   f.group.position.set(x + ws[i] / 2, DESK.y, .02 - (i % 2 ? .05 : 0)); f.group.quaternion.identity(); if (f.phys) { reshape(f); settle(f); }
 }
@@ -33,16 +33,16 @@ function setFree(on) { free = on; figs.forEach(f => { f.setFree(on); if (!f.phys
 const doReset = () => { if (figs.length) resetFig(last || figs[0]); }, doResetAll = () => { figs.forEach(resetFig); resetLoose(); };
 const buttons = buildButtons(scene, [{ id: 'reset', act: doReset }, { id: 'all', act: doResetAll }, { id: 'size', act: () => setSize(size === 1 ? HOME : 1) }, { id: 'free', act: () => setFree(!free) }]);
 function labels() {
-  buttons[0].set('Reset\nfigure'); buttons[1].set('Reset all'); buttons[2].set('Size\n' + (size === 1 ? 'as printed' : size + 'x')); buttons[3].set(free ? 'Joints\nfree' : 'Joints\nreal limits');
-  $('size').textContent = 'Size: ' + (size === 1 ? 'as printed' : size + 'x'); $('free').textContent = free ? 'Joints: free' : 'Joints: real limits'; $('free').setAttribute('aria-pressed', free);
+  buttons[0].set('Reset\nfigure'); buttons[1].set('Reset all'); buttons[2].set('Size\n' + size + 'x'); buttons[3].set(free ? 'Joints\nfree' : 'Joints\nreal limits');
+  $('size').textContent = 'Size: ' + size + 'x'; $('free').textContent = free ? 'Joints: free' : 'Joints: real limits'; $('free').setAttribute('aria-pressed', free);
 }
 $('reset').onclick = doReset; $('resetAll').onclick = doResetAll; $('size').onclick = buttons[2].act; $('free').onclick = buttons[3].act;
 
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ size, free, figs: figs.map(f => ({ id: f.id, s: f.save(), p: f.group.position.toArray(), q: f.group.quaternion.toArray() })) })); } catch { /* private window: poses just are not kept */ } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ size, free, even: 1, figs: figs.map(f => ({ id: f.id, s: f.save(), p: f.group.position.toArray(), q: f.group.quaternion.toArray() })) })); } catch { /* private window: poses just are not kept */ } }
 function load() {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch { /* start fresh */ }
   if (d && (d.size === 1 || d.size === HOME)) size = d.size; free = !!(d && d.free);
-  const moved = d && d.figs && figs.some(f => !d.figs.find(x => x.id === f.id));      // a new figure joined: keep the poses, stand everyone in the new line
+  const moved = d && d.figs && (!d.even || figs.some(f => !d.figs.find(x => x.id === f.id)));      // sizes changed or a new figure joined: keep the poses, stand everyone in the new line
   figs.forEach((f, i) => { f.free = free; f.setScale(size); f.reset(); layout(f, i, figs.length); const s = d && d.figs && d.figs.find(x => x.id === f.id);
     try { if (s && s.p.concat(s.q).every(Number.isFinite) && s.p[1] > DESK.y - .2 && s.p[1] < DESK.y + .6) { f.restore({ ...s.s, f: free }); if (moved) return; f.group.position.fromArray(s.p); f.group.quaternion.fromArray(s.q).normalize(); } } catch { f.reset(); } });
 }
@@ -104,7 +104,7 @@ class Tool {      // one controller or one hand
     if (!this.pose && !this.fig) {
       near = closest(this.point, hand ? (this.fist ? .07 : .045) : .035); const now = performance.now();
       // closing the fingers nudges the pinch point, so stay with the part that was lit just before
-      if (hand && wantPose && !this.wasPose && this.lit && now - this.litAt < 250) { const n = this.lit.fig.nearest(this.point, .06); if (n && (!near || n.piece === this.lit || near.piece !== this.lit && this.lit.node.worldToLocal(t1.copy(this.point)).distanceTo(this.lit.node.geometry.boundingSphere.center) * size < .06)) near = { piece: this.lit, dist: n.dist }; }
+      if (hand && wantPose && !this.wasPose && this.lit && now - this.litAt < 250) { const n = this.lit.fig.nearest(this.point, .06); if (n && (!near || n.piece === this.lit || near.piece !== this.lit && this.lit.node.worldToLocal(t1.copy(this.point)).distanceTo(this.lit.node.geometry.boundingSphere.center) * this.lit.fig.scale < .06)) near = { piece: this.lit, dist: n.dist }; }
       else if (near && !wantPose) { this.lit = near.piece; this.litAt = now; }
       if ((wantFig && !this.wasFig || wantPose && !this.wasPose) && near) { const f = near.piece.fig; if (wantFig || !near.piece.joint) this.take(f); else { this.pose = { p: near.piece, local: near.piece.node.worldToLocal(this.point.clone()) }; hold(f); touch(f); } this.buzz(.35, 18); }
     }
@@ -162,7 +162,7 @@ el.addEventListener('pointermove', e => {
 const LO = new THREE.Vector3(-2.2, .1, -.85), HI = new THREE.Vector3(2.2, 2.1, 2.6);
 const lift = e => { ptr.delete(e.pointerId); endDrag(); look = null; spread = 0; el.style.cursor = 'default'; };
 el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift);
-const zoom = k => { view.r = THREE.MathUtils.clamp(view.r * k, .35, 3); if (last && k < 1) { const p = last.group.position; view.t.lerp(t1.set(p.x, p.y + last.height * size * .55, p.z), .12); } else if (k > 1) view.t.lerp(t1.set(0, .93, 0), .1); place(); };
+const zoom = k => { view.r = THREE.MathUtils.clamp(view.r * k, .35, 3); if (last && k < 1) { const p = last.group.position; view.t.lerp(t1.set(p.x, p.y + last.height * last.scale * .55, p.z), .12); } else if (k > 1) view.t.lerp(t1.set(0, .93, 0), .1); place(); };
 el.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(THREE.MathUtils.clamp(e.deltaY, -120, 120) * .0012)); }, { passive: false });
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; fit(); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 function fit() { camera.fov = innerWidth / innerHeight < 1 ? 66 : 46; }
@@ -214,7 +214,7 @@ function frame() {
 fit(); place(); renderer.setSize(innerWidth, innerHeight); labels();
 if (matchMedia('(pointer:coarse)').matches) $('hint').textContent = 'Drag any arm, leg or head to pose it. Drag the hips to pick a figure up, then let go to drop it. Drag empty space to look around, and pinch to zoom.';
 Promise.all([loadFigures('./figures/', p => { document.querySelector('#load i').style.width = p * 100 + '%'; }), startPhysics(DESK, { ...room, buttons }), loadCat('./figures/')]).then(([f, , c]) => {
-  figs = f; figs.forEach(x => scene.add(x.group)); load(); figs.forEach(addFigure); cat = c; scene.add(cat.group); addCat(cat); cat.start(catWorld); labels(); $('load').remove(); dirty = true;
+  figs = f; const tall = figs.find(x => x.id === MATCH).height; figs.forEach(x => { x.fit = tall / x.height; scene.add(x.group); }); load(); figs.forEach(addFigure); cat = c; scene.add(cat.group); addCat(cat); cat.start(catWorld); labels(); $('load').remove(); dirty = true;
 }).catch(e => { console.error(e); $('load').textContent = 'The figures did not load. Check your connection and reload the page.'; });
 renderer.setAnimationLoop(frame);
 if (new URLSearchParams(location.search).has('test')) window.__desk = { step(dt, calm) { if (cat) { cat.update(dt); moveCat(cat); } stepPhysics(dt, f => { f.reset(); layout(f, figs.indexOf(f), figs.length); }, () => {}); if (!calm) scene.updateMatrixWorld(true); }, hold, release, debug, scene, get cat() { return cat; }, updateCat,  get figs() { return figs; }, tools, buttons, view, place, camera, rig, renderer, THREE, get size() { return size; }, get free() { return free; } };
