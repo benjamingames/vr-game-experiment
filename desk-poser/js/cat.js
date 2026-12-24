@@ -146,7 +146,7 @@ export class Cat {
     yield* this.leap(out * 1.65, 0, .2); this.node = out < 0 ? 0 : 4; this.prev = -1;
   }
   * swat(side) {
-    const dir = -side, D = this.w.desk, edge = D.w / 2 - .2; const list = this.w.targets().filter(t => t.upright).sort((a, b) => (a.at.x - b.at.x) * dir).slice(0, 5); let hit = 0;
+    const dir = -side, D = this.w.desk, edge = D.w / 2 - .2; const list = this.w.targets().filter(t => t.upright).sort((a, b) => (a.at.x - b.at.x) * dir).slice(0, 6); let hit = 0;
     for (const t of list) {
       const now = this.w.targets().find(f => f.fig === t.fig); if (!now || !now.upright) continue; const paw = dir < 0 ? 'R' : 'L', stand = V(clamp(now.at.x - dir * .15, -edge, edge), 0, clamp(now.at.z + .235, .12, D.d / 2 - .1));
       this.look = now.at; yield* this.walk(stand.x, stand.z, .3, .03); yield* this.face2(Math.atan2(now.at.x - this.group.position.x, now.at.z - this.group.position.z) - (paw === 'L' ? .25 : -.25)); yield* this.wait(.5 + Math.random() * .5);

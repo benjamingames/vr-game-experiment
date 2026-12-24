@@ -22,7 +22,7 @@ const touch = f => { last = f; dirty = true; saveAt = performance.now() + 600; }
 
 // ---- where things stand
 function layout(f, i, n) {
-  const gap = .035, ws = figs.map(g => g.width * size), total = ws.reduce((a, b) => a + b, 0) + gap * (n - 1);
+  const gap = .03, ws = figs.map(g => g.width * size), total = ws.reduce((a, b) => a + b, 0) + gap * (n - 1);
   let x = -total / 2; for (let k = 0; k < i; k++) x += ws[k] + gap;
   f.group.position.set(x + ws[i] / 2, DESK.y, .02 - (i % 2 ? .05 : 0)); f.group.quaternion.identity(); if (f.phys) { reshape(f); settle(f); }
 }
@@ -42,8 +42,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify({ size, free, f
 function load() {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch { /* start fresh */ }
   if (d && (d.size === 1 || d.size === HOME)) size = d.size; free = !!(d && d.free);
-  figs.forEach((f, i) => { f.free = free; f.setScale(size); layout(f, i, figs.length); const s = d && d.figs && d.figs.find(x => x.id === f.id);
-    try { if (s && s.p.concat(s.q).every(Number.isFinite) && s.p[1] > DESK.y - .2 && s.p[1] < DESK.y + .6) { f.restore({ ...s.s, f: free }); f.group.position.fromArray(s.p); f.group.quaternion.fromArray(s.q).normalize(); } } catch { f.reset(); } });
+  const moved = d && d.figs && figs.some(f => !d.figs.find(x => x.id === f.id));      // a new figure joined: keep the poses, stand everyone in the new line
+  figs.forEach((f, i) => { f.free = free; f.setScale(size); f.reset(); layout(f, i, figs.length); const s = d && d.figs && d.figs.find(x => x.id === f.id);
+    try { if (s && s.p.concat(s.q).every(Number.isFinite) && s.p[1] > DESK.y - .2 && s.p[1] < DESK.y + .6) { f.restore({ ...s.s, f: free }); if (moved) return; f.group.position.fromArray(s.p); f.group.quaternion.fromArray(s.q).normalize(); } } catch { f.reset(); } });
 }
 
 // ---- letting go: from here the physics decides what happens
@@ -201,7 +202,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), .05);
   if (figs.length) {
     if (renderer.xr.isPresenting) { walk(dt); rig.updateMatrixWorld(true); const g = new Set(); for (const t of tools) { const p = t.update(dt); if (p) g.add(p); } glow(g); for (const t of tools) t.solve(); }
-    else if (drag && drag.to) { drag.p.fig.pull(drag.p, drag.local, drag.to, null); drag.to = null; touch(drag.p.fig); reshape(drag.p.fig); }
+    else if (drag && drag.to) { if (!drag.p.fig.pull(drag.p, drag.local, drag.to, null)) drag.to = null; touch(drag.p.fig); reshape(drag.p.fig); }
     else if (drag && drag.fig) { t1.copy(drag.at); drag.at.lerp(drag.goal, 1 - Math.exp(-22 * dt)); steer(drag.fig, drag.at); drag.v.lerp(t2.copy(drag.at).sub(t1).divideScalar(Math.max(dt, .004)), .4); touch(drag.fig); }
     if (cat) updateCat(dt);
     if (stepPhysics(dt, f => { f.reset(); layout(f, figs.indexOf(f), figs.length); touch(f); }, () => { saveAt = performance.now() + 200; })) dirty = true; pressButtons(dt);
